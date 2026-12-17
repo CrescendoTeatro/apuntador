@@ -1,0 +1,2026 @@
+<title>Apuntador Musical</title>
+<meta name="claude:search" content="Herramienta para ensayar obras de teatro. Se pega o se sube el guion, se marca qué actores faltan hoy y el móvil lee en voz alta sus réplicas con voces distintas mientras el resto ensaya. Texto grande con la réplica actual resaltada y botones para avanzar. También se puede llamar suplente virtual, lector de guiones o compañero de ensayo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Hoja de apuntador: una columna con el guion a ancho completo y una barra de mando fija abajo. */
+:root {
+  --bg: #EEF1F6;
+  --surface: #FFFFFF;
+  --ink: #151C2B;
+  --muted: #586177;
+  --line: #D3D9E4;
+  --accent: #2446C8;
+  --on-accent: #FFFFFF;
+  --soft: #E3E9F7;
+  --spot: #FFF1B8;
+  --warn: #8A4B00;
+  --brand: #24346E;
+  --on-brand: #FFFFFF;
+  --brand-line: rgba(255, 255, 255, 0.35);
+  --f-display: "Space Grotesk", system-ui, sans-serif;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-script: "Courier Prime", "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1522; --surface: #171F30; --ink: #E8ECF5; --muted: #9AA5BE; --line: #2A3550;
+    --accent: #8FA8FF; --on-accent: #0F1522; --soft: #1F2A47; --spot: #3B3416; --warn: #F2B866;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1522; --surface: #171F30; --ink: #E8ECF5; --muted: #9AA5BE; --line: #2A3550;
+  --accent: #8FA8FF; --on-accent: #0F1522; --soft: #1F2A47; --spot: #3B3416; --warn: #F2B866;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.5 var(--f-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body.rehearsal { padding-bottom: 270px; }
+.wrap { max-width: 640px; margin: 0 auto; }
+h1 { font: 700 30px/1.1 var(--f-display); letter-spacing: -0.01em; margin: 0 0 4px; }
+.brandbar { display: flex; align-items: center; gap: 14px; background: var(--brand); border-radius: 8px; padding: 14px 16px; margin: 0 0 12px; }
+.logo { display: block; flex: none; height: 46px; width: auto; }
+.brandbar h1 { margin: 0; padding-left: 14px; border-left: 1px solid var(--brand-line); color: var(--on-brand); font: 700 26px/1.1 var(--f-display); letter-spacing: -0.01em; min-width: 0; overflow-wrap: anywhere; }
+.brandbar h1 small { font: 600 13px var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; display: block; margin-top: 2px; }
+.brandbar { gap: 12px; }
+.brandbar h1 { font-size: 23px; padding-left: 12px; overflow-wrap: break-word; }
+.logo { height: 40px; }
+@media (max-width: 359px) { .logo { height: 32px; } .brandbar h1 { font-size: 22px; } }
+.tag { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+h2 { font: 700 22px/1.2 var(--f-display); margin: 22px 0 6px; text-wrap: balance; }
+p { margin: 0 0 12px; }
+.hint { color: var(--muted); font-size: 14px; }
+.steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.steps li { flex: 1; min-width: 0; }
+.steps button {
+  width: 100%; min-height: 44px; background: transparent; border: 0; border-bottom: 3px solid var(--line);
+  color: var(--muted); font: 600 14px var(--f-body); cursor: pointer; padding: 0 4px;
+}
+.steps button[aria-current="step"] { color: var(--ink); border-bottom-color: var(--accent); }
+.steps button:disabled { opacity: 0.45; cursor: default; }
+.n { font-family: var(--f-display); margin-right: 4px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .turn:focus-visible, .sr:focus-visible + label {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  font: 600 15px var(--f-body); cursor: pointer; text-align: center;
+}
+.btn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: 8px 4px; color: var(--accent); font: 600 14px var(--f-body); cursor: pointer; text-decoration: underline; min-height: 40px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+.sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+textarea {
+  display: block; width: 100%; min-height: 300px; resize: vertical; padding: 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  font: 400 16px/1.45 var(--f-script);
+}
+.note { display: inline-block; background: var(--soft); border-radius: 4px; padding: 6px 10px; font-size: 14px; margin: 0 0 10px; }
+.songs { margin: 22px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.songs h3 { margin: 0 0 6px; font: 700 16px var(--f-display); }
+.songs p { margin: 0 0 10px; font-size: 14px; }
+.songs ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.stitle { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.stitle small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.srow select { grid-column: 1 / -1; min-width: 0; width: 100%; font: 15px var(--f-body); padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.srow.falta .stitle { color: var(--warn); }
+.songrow { padding: 12px; margin-inline: -12px; cursor: pointer; font: 600 15px var(--f-body); color: var(--muted); border-block: 1px dashed var(--line); scroll-margin-block: 30vh; }
+.songrow.past { opacity: 0.5; }
+.songrow.current { background: var(--spot); color: var(--ink); }
+.fixes { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.fixes p { margin: 0 0 10px; font-size: 14px; }
+.fixes .fx { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.fixes .fx span { flex: none; font-family: var(--f-script); font-size: 14px; min-width: 0; overflow-wrap: anywhere; max-width: 45%; }
+.fixes .fx input { flex: 1; min-width: 0; font: 16px var(--f-body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.fixes .row { margin-top: 10px; }
+.msg { margin: 12px 0 0; font-size: 14px; min-height: 1.4em; }
+.msg.err { color: var(--warn); font-weight: 600; }
+.cast { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.cast li + li { border-top: 1px solid var(--line); }
+.cast li.on { background: var(--soft); }
+.toggle { display: flex; align-items: center; gap: 12px; padding: 14px; min-height: 56px; cursor: pointer; }
+.toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
+.nm { font: 700 16px var(--f-display); letter-spacing: 0.06em; min-width: 0; overflow-wrap: anywhere; }
+.cnt { margin-left: auto; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.vsel { min-height: 40px; max-width: 100%; flex: 1 1 220px; min-width: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 14px var(--f-body); }
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 14px 12px 48px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { min-height: 40px; padding: 0 14px; background: transparent; border: 0; color: var(--ink); font: 600 14px var(--f-body); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.rate { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.rate label { font-weight: 600; font-size: 14px; }
+.rate input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.rate output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.who-reads { margin: 6px 0 4px; color: var(--muted); font-size: 14px; }
+#script { margin-top: 6px; }
+.marker { font: 700 13px var(--f-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 28px 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.stage { margin: 0; padding: 8px 0; font: italic 400 16px/1.5 var(--f-script); color: var(--muted); }
+.turn { padding: 14px 12px; margin-inline: -12px; cursor: pointer; scroll-margin-block: 30vh; }
+.turn.past { opacity: 0.5; }
+.turn.current { background: var(--spot); }
+.who { display: flex; align-items: center; gap: 8px; font: 700 13px var(--f-display); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.turn.phone .who { color: var(--accent); }
+.chip { font: 600 11px var(--f-body); letter-spacing: 0.05em; border: 1px solid currentColor; border-radius: 3px; padding: 1px 5px; }
+.say { margin: 6px 0 0; font: 400 19px/1.55 var(--f-script); }
+.dir { font-style: italic; color: var(--muted); }
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.bar-in { max-width: 640px; margin: 0 auto; }
+.status { margin: 0 0 2px; min-height: 24px; font-size: 15px; font-weight: 600; }
+.tools { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tool { flex: none; min-height: 40px; padding: 0 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; font: 600 13px var(--f-body); cursor: pointer; }
+.tool[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.tool:disabled { opacity: 0.55; cursor: default; }
+.tool.due { background: var(--spot); color: var(--ink); border-color: var(--warn); }
+.heard { flex: 1; min-width: 0; max-height: 2.5em; overflow: hidden; font-size: 13px; line-height: 1.25; font-style: italic; color: var(--muted); }
+.prog { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--line); }
+.prog span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.warnline { margin: 0 0 6px; font-size: 13px; color: var(--warn); font-weight: 600; }
+.ctrls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 8px; }
+.ctrls .btn { padding: 0 8px; min-height: 54px; }
+.ctrls .pri { font-size: 17px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .prog span { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brandbar">
+      <img class="logo" src="data:image/png;base64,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" width="420" height="133" alt="Rivergall Creative">
+      <h1>Apuntador <small>musical</small></h1>
+    </div>
+    <p class="tag">Un suplente en el móvil para cuando falta alguien en el ensayo.</p>
+    <nav aria-label="Pasos">
+      <ol class="steps">
+        <li><button type="button" data-step="1"><span class="n">1</span>Guion</button></li>
+        <li><button type="button" data-step="2"><span class="n">2</span>Reparto</button></li>
+        <li><button type="button" data-step="3"><span class="n">3</span>Ensayo</button></li>
+      </ol>
+    </nav>
+  </header>
+
+  <section id="s1" aria-labelledby="h1s">
+    <h2 id="h1s">Tu guion</h2>
+    <p class="hint">Pega el texto o sube el guion en Word (.docx) o PDF. Cada nombre de personaje va solo en su línea y en mayúsculas, o seguido de dos puntos.</p>
+    <p class="note" id="sampleNote" hidden>Es una escena de muestra. Sustitúyela por tu guion.</p>
+    <label for="txt" class="hint">Texto del guion</label>
+    <textarea id="txt" spellcheck="false"></textarea>
+    <div class="row">
+      <input type="file" id="pdf" class="sr" accept=".docx,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain">
+      <label for="pdf" class="btn">Subir Word o PDF</label>
+      <button type="button" class="btn pri" id="go1">Detectar personajes</button>
+    </div>
+    <p class="msg" id="msg1" role="status"></p>
+    <div id="fixes" class="fixes" hidden></div>
+  </section>
+
+  <section id="s2" aria-labelledby="h2s" hidden>
+    <h2 id="h2s">¿Quién falta hoy?</h2>
+    <p class="hint" id="sum2"></p>
+    <p>Marca a los ausentes. El móvil leerá sus réplicas. Si no falta nadie, no marques a ninguno.</p>
+    <ul class="cast" id="cast"></ul>
+    <div class="songs" id="songsBox" hidden>
+      <h3>Canciones</h3>
+      <p id="songsSum"></p>
+      <p class="hint">Elige los archivos de audio de las canciones (MP3, WAV…). Se guardan en este dispositivo y se emparejan con el guion por el nombre del archivo o por el número de pista.</p>
+      <div class="row">
+        <input type="file" id="songFiles" class="sr" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple>
+        <label for="songFiles" class="btn">Elegir archivos</label>
+        <input type="file" id="songDir" class="sr" webkitdirectory multiple>
+        <label for="songDir" class="btn">Elegir carpeta</label>
+      </div>
+      <p class="msg" id="songsMsg" role="status"></p>
+      <ul id="songsList"></ul>
+      <button type="button" class="link" id="songsClear" hidden>Quitar las canciones guardadas</button>
+    </div>
+    <div class="rate">
+      <label for="rate">Velocidad</label>
+      <input type="range" id="rate" min="0.7" max="1.4" step="0.05" value="1">
+      <output id="rateVal" for="rate">1,0×</output>
+    </div>
+    <p class="hint" style="margin-top:14px">El tipo de voz se elige por el género. Si el dispositivo ofrece pocas voces, se ajusta el tono para que se distingan.</p>
+    <p class="hint" id="voiceInfo"></p>
+    <p class="msg" id="voiceMsg" role="status"></p>
+    <div class="row">
+      <button type="button" class="btn" id="back2">Volver al guion</button>
+      <button type="button" class="btn pri" id="go2" disabled>Empezar ensayo</button>
+    </div>
+    <p class="hint" id="hint2">Si no falta nadie, puedes empezar igualmente: el móvil no leerá ninguna réplica, pero seguirá el texto con la escucha y apuntará al actor que lo pida.</p>
+  </section>
+
+  <section id="s3" aria-labelledby="h3s" hidden>
+    <h2 id="h3s">Ensayo</h2>
+    <p class="who-reads" id="whoReads"></p>
+    <p class="hint" id="listenHint" hidden>La escucha automática necesita Chrome en el móvil. Mientras tanto, usa el botón Siguiente.</p>
+    <p class="hint">Si un actor se atranca, que diga «Apuntador» y el móvil le sopla la frase: primero el arranque y, si lo repite, entera. También sirve el botón Apuntar.</p>
+    <button type="button" class="link" id="changeAbs">Cambiar ausentes</button>
+    <div id="script"></div>
+  </section>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <div class="prog" id="prog" hidden><span id="progFill"></span></div>
+  <div class="bar-in">
+    <p class="warnline" id="warn" hidden></p>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="tools">
+      <button type="button" class="tool" id="bListen" aria-pressed="false" disabled>Comprobando escucha…</button>
+      <span class="heard" id="heard"></span>
+      <button type="button" class="tool" id="bPrompt" hidden title="El móvil sopla la frase al actor que se ha atrancado">Apuntar</button>
+      <button type="button" class="link" id="bPause" hidden>Pausa</button>
+    </div>
+    <div class="ctrls">
+      <button type="button" class="btn" id="bPrev">Atrás</button>
+      <button type="button" class="btn pri" id="bNext">Empezar</button>
+      <button type="button" class="btn" id="bRep" title="Vuelve a leer la última réplica del móvil">Repetir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Analizador de guiones de teatro.
+// Reconoce: nombre de personaje solo en su línea (mayúsculas, con indicación opcional entre paréntesis),
+// "NOMBRE: texto" en la misma línea, réplicas que empiezan con raya, acotaciones entre paréntesis
+// (también repartidas en varias líneas) y encabezados de acto o escena.
+function parseGuion(raw) {
+  var lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+  var NAME = "[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 .'’\\-]{0,40}?";
+  var reNameOnly = new RegExp('^(' + NAME + ')\\s*(?:[\\(\\[]([^)\\]]*)[\\)\\]])?\\s*:?\\s*$');
+  var reNameInline = new RegExp('^(' + NAME + ')\\s*(?:[\\(\\[]([^)\\]]*)[\\)\\]])?\\s*:\\s*(\\S.*)$');
+  var reMarker = /^(ACTO|ESCENA|CUADRO)\b.{0,45}$/;
+  var reMarkerTitulo = /^(Acto|Escena|Cuadro)\s+(\d+|[IVXLC]+|primer\w*|segund\w*|tercer\w*|[uú]nic\w*)\b.{0,30}$/i;
+  // Nombre con solo la inicial en mayúscula seguido de dos puntos: "Jacobo: texto", "Doña Rosa (bajito): texto"
+  var reTitulo = /^([A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]+\.?(?:\s+(?:(?:de|del|la|las|el|los)\s+)?[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]+){0,3})\s*(?:[(\[]([^)\]]*)[)\]])?\s*:\s*(.*)$/;
+  var reSkip = /^(ESCENARIO|TEL[ÓO]N|FIN|PR[ÓO]LOGO|EP[ÍI]LOGO|PERSONAJES|REPARTO|SINOPSIS|T[ÍI]TULO)\b/;
+  var LETTER = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]/;
+  // Cosas que NO son personajes: partes del texto que no son diálogo.
+  // LINEA: indicaciones técnicas sueltas (pista de audio, luces...): se ignora esa línea y el diálogo sigue.
+  // APARTADO: bloques con contenido propio (canciones, letras...): se ignora todo hasta el siguiente personaje.
+  var LINEA = ('PISTA PISTAS AUDIO TRACK SFX EFECTO EFECTOS SONIDO SONIDOS LUCES FUNDIDO OSCURO OSCURIDAD APAGON TELON CORTE CORTINA ' +
+    'SILENCIO PAUSA TRANSICION MUTIS ENTRADA SALIDA NOTA NOTAS OJO IMPORTANTE EJEMPLO').split(' ');
+  var APARTADO = ('INICIO FINAL INTRO OUTRO CANCION CANCIONES LETRA LETRAS ESTRIBILLO ESTROFA VERSO VERSOS MUSICA MELODIA TEMA BAILE DANZA ' +
+    'COREOGRAFIA INTERMEDIO DESCANSO DECORADO ESCENOGRAFIA VESTUARIO UTILERIA ATREZZO VIDEO PROYECCION AUTOR AUTORA DIRECTOR DIRECTORA ' +
+    'FECHA ESCENA ESCENAS ACTO CUADRO').split(' ');
+  function quitaAcentos(t) { return t.normalize ? t.normalize('NFD').replace(/[̀-ͯ]/g, '') : t; }
+  function palabras(t) { return quitaAcentos(t).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean); }
+  // Clasifica un nombre candidato: 'linea', 'apartado' o null (es una persona).
+  function claseCue(nombre) {
+    var w = palabras(nombre);
+    if (w.length > 5) return 'linea';
+    for (var q = 0; q < w.length; q++) {
+      if (APARTADO.indexOf(w[q]) >= 0) return 'apartado';
+      if (LINEA.indexOf(w[q]) >= 0) return 'linea';
+    }
+    return null;
+  }
+  function noEsPersona(nombre) { return claseCue(nombre) !== null; }
+  // Línea completa tipo "Pista. 1", "Pista 2", "Canción: Luna de plata", "Música", "Efecto: trueno".
+  function esCue(linea) {
+    var m = /^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)(.*)$/.exec(linea);
+    if (!m) return null;
+    var w = palabras(m[1])[0];
+    var clase = APARTADO.indexOf(w) >= 0 ? 'apartado' : (LINEA.indexOf(w) >= 0 ? 'linea' : null);
+    if (!clase) return null;
+    var resto = m[2];
+    var conDosPuntos = /^[^.?!]{0,40}?:/.test(resto) && resto.indexOf(':') <= 40;
+    var conNumero = /^[.\s]*\d+/.test(resto);
+    var corta = linea.split(/\s+/).length <= 5 && !/[.?!…]\s*$/.test(linea) && !/,/.test(linea);
+    return (conDosPuntos || conNumero || corta) ? clase : null;
+  }
+
+  function clean(s) { return String(s).replace(/\s+/g, ' ').trim(); }
+
+  function joinLines(arr) {
+    var s = '';
+    for (var i = 0; i < arr.length; i++) {
+      var l = arr[i];
+      if (!s) { s = l; continue; }
+      if (/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]-$/.test(s) && /^[a-záéíóúüñ]/.test(l)) s = s.slice(0, -1) + l;
+      else s += ' ' + l;
+    }
+    return s;
+  }
+
+  function splitParts(text) {
+    var out = [], cur = '', depth = 0;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch === '(' || ch === '[') {
+        if (depth === 0) { out.push({ t: 'say', text: cur }); cur = ''; }
+        else cur += ch;
+        depth++;
+      } else if ((ch === ')' || ch === ']') && depth > 0) {
+        depth--;
+        if (depth === 0) { out.push({ t: 'dir', text: cur }); cur = ''; }
+        else cur += ch;
+      } else cur += ch;
+    }
+    if (cur) out.push({ t: depth > 0 ? 'dir' : 'say', text: cur });
+    return out;
+  }
+
+  function finish(c) {
+    var parts = [];
+    c.pre.forEach(function (d) { var t = clean(d); if (t) parts.push({ t: 'dir', text: t }); });
+    splitParts(joinLines(c.buf)).forEach(function (p) {
+      var t = clean(p.text);
+      if (p.t === 'say') t = t.replace(/^[—–-]+\s*/, '').trim();
+      if (!t) return;
+      if (p.t === 'say' && !LETTER.test(t)) return;
+      parts.push({ t: p.t, text: t });
+    });
+    return {
+      kind: 'turn',
+      speaker: c.speaker,
+      parts: parts,
+      hasSay: parts.some(function (p) { return p.t === 'say'; })
+    };
+  }
+
+  // Canción o pista de audio: "Canción: Luna de plata", "Pista. 1", "Pista 3: Luna", "[Pista 2]".
+  function esCancion(linea) {
+    var l = linea.trim().replace(/^[\[(]\s*(.*?)\s*[\])]$/, '$1');
+    var m = /^(canci[oó]n|pista)\b\s*\.?\s*(.*)$/i.exec(l);
+    if (!m) return null;
+    var resto = m[2], num = null, titulo = '';
+    var conNumero = /^\d+/.exec(resto);
+    var dp = /^:\s*(.*)$/.exec(resto);
+    var corta = l.split(/\s+/).length <= 5 && !/[.?!…]\s*$/.test(l) && !/,/.test(l);
+    if (conNumero) {
+      num = parseInt(conNumero[0], 10);
+      var tras = resto.slice(conNumero[0].length).replace(/^\s*[:.\-—–]\s*/, '').trim();
+      titulo = tras;
+    } else if (dp) {
+      titulo = dp[1].trim();
+    } else if (!resto.trim() || corta) {
+      titulo = resto.trim();
+    } else return null;
+    titulo = titulo.split(/\t|\s{3,}|\bLUZ\s*\d/i)[0];
+    titulo = titulo.replace(/^\(+\s*|\s*\)+$/g, '');
+    titulo = titulo.replace(/^canci[oó]n(\s+(grupo|coral|final|inicial))?\s*[:.\-—–]\s*/i, '');
+    titulo = titulo.replace(/\s+/g, ' ').replace(/[\s.:;,]+$/, '');
+    titulo = titulo.replace(/^[«"“'‘]+|[»"”'’]+$/g, '').trim();
+    return { title: titulo, num: num, text: l.replace(/\s+/g, ' ') };
+  }
+  function abierta(buf) {
+    var d = 0, t = buf.join(' ');
+    for (var q = 0; q < t.length; q++) {
+      var c = t[q];
+      if (c === '(' || c === '[') d++;
+      else if ((c === ')' || c === ']') && d > 0) d--;
+    }
+    return d > 0;
+  }
+  var turns = [], cur = null, ignored = 0, apartado = false;
+  function flush() { if (cur) { turns.push(finish(cur)); cur = null; } }
+
+  // ¿El guion marca los diálogos con raya? Entonces un nombre solo cuenta como personaje
+  // si lo que sigue es una réplica (raya) o una acotación entre paréntesis...
+  var conRaya = lines.filter(function (l) { return /^\s*[—–]/.test(l); }).length >= 3;
+  function siguiente(i) {
+    for (var k = i + 1; k < lines.length; k++) {
+      var l = lines[k].trim();
+      if (l && !/^\d{1,4}$/.test(l)) return l;
+    }
+    return '';
+  }
+  // ...o si ya se ha confirmado como personaje en otro punto del guion (así una réplica
+  // a la que se le olvidó la raya no se pierde).
+  var conocidos = {}, listaConocidos = [];
+  function conocer(n) { if (!(n in conocidos)) { conocidos[n] = true; listaConocidos.push(n); } }
+  for (var j = 0; j < lines.length; j++) {
+    var l0 = lines[j].trim();
+    if (!l0 || reMarker.test(l0) || reSkip.test(l0) || reMarkerTitulo.test(l0)) continue;
+    var q = reNameInline.exec(l0);
+    if (q) { if (!noEsPersona(q[1])) conocer(clean(q[1])); continue; }
+    q = reNameOnly.exec(l0);
+    if (q && /[A-ZÁÉÍÓÚÜÑ]{2}/.test(q[1]) && !noEsPersona(q[1]) && (!conRaya || /^[—–(\[]/.test(siguiente(j)))) conocer(clean(q[1]));
+  }
+  // Nombres con inicial en mayúscula y dos puntos: se aceptan si se repiten, o si aparecen
+  // una sola vez al comienzo de un párrafo (tras una frase cerrada).
+  var titulados = {}, cand = {}, prevL = '';
+  for (var j2 = 0; j2 < lines.length; j2++) {
+    var l1 = lines[j2].trim();
+    if (!l1) { prevL = ''; continue; }
+    var tm = reTitulo.exec(l1);
+    if (tm && !noEsPersona(tm[1]) && tm[1].length <= 30) {
+      var key = clean(tm[1]).toUpperCase();
+      if (!cand[key]) cand[key] = { n: 0, inicio: false };
+      cand[key].n++;
+      if (!prevL || /[.?!…)»"”]$/.test(prevL)) cand[key].inicio = true;
+    }
+    prevL = l1;
+  }
+  Object.keys(cand).forEach(function (k) {
+    if (conocidos[k] || cand[k].n >= 2 || cand[k].inicio) { titulados[k] = true; conocer(k); }
+  });
+  listaConocidos.sort(function (x, y) { return y.length - x.length; });
+  function esc(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  var reConocidos = listaConocidos.map(function (n) {
+    return { name: n, re: new RegExp('^' + esc(n).replace(/ /g, '\\s+') + '(?=$|[\\s:(\\[—–\\-])', 'i') };
+  });
+
+  // Línea que empieza por el nombre de un personaje ya conocido (sin dos puntos, o escrito con minúsculas).
+  function conocido(line, prev, actual) {
+    for (var k = 0; k < reConocidos.length; k++) {
+      var m = reConocidos[k].re.exec(line);
+      if (!m) continue;
+      var nombre = reConocidos[k].name;
+      var escrito = line.slice(0, m[0].length);
+      var resto = line.slice(m[0].length).trim();
+      var mayus = escrito === escrito.toUpperCase();
+      var pre = null;
+      var pm = /^[(\[]([^)\]]*)[)\]]\s*/.exec(resto);
+      if (pm) { pre = pm[1]; resto = resto.slice(pm[0].length); }
+      var sep = /^[:—–\-]\s*/.exec(resto);
+      if (sep) resto = resto.slice(sep[0].length);
+      if (!resto && !pm) return { name: nombre, pre: null, text: '' };                  // nombre solo (en cualquier grafía)
+      if (sep || (pm && mayus)) return { name: nombre, pre: pre, text: resto };         // "Nombre — texto", "NOMBRE (acot.) texto"
+      if (pm) return null;
+      if (mayus) return { name: nombre, pre: null, text: resto };                       // "NOMBRE texto"
+      // "Nombre texto" en minúsculas: solo si la línea anterior cerró una frase y habla otro personaje
+      if (/^[a-záéíóúüñ]/.test(resto) && /[.?!…)»"”]$/.test(prev) && actual && actual !== nombre) return { name: nombre, pre: null, text: resto };
+      return null;
+    }
+    return null;
+  }
+
+  var prev = '';
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line) continue;
+    if (/^\d{1,4}$/.test(line)) continue; // número de página
+    var previa = prev; prev = line;
+    // Dentro de una acotación abierta (paréntesis o corchete) todo es acotación, aunque haya un nombre en mayúsculas.
+    if (cur && !apartado && abierta(cur.buf)) { cur.buf.push(line); continue; }
+    if (reMarker.test(line) || reSkip.test(line) || reMarkerTitulo.test(line)) {
+      flush(); apartado = false;
+      turns.push({ kind: 'marker', text: line });
+      continue;
+    }
+    var can = esCancion(line);
+    if (can) {
+      flush(); apartado = true;
+      turns.push({ kind: 'song', title: can.title, num: can.num, text: can.text });
+      continue;
+    }
+    var cue = esCue(line);
+    if (cue) {
+      ignored++;
+      if (cue === 'apartado') { flush(); apartado = true; }
+      continue;
+    }
+    var tt = reTitulo.exec(line);
+    if (tt && titulados[clean(tt[1]).toUpperCase()]) {
+      flush(); apartado = false;
+      cur = { speaker: clean(tt[1]).toUpperCase(), pre: tt[2] ? [tt[2]] : [], buf: tt[3] ? [tt[3]] : [] };
+      continue;
+    }
+    var m = reNameInline.exec(line);
+    if (m) {
+      var c1 = claseCue(m[1]);
+      if (c1) { ignored++; if (c1 === 'apartado') { flush(); apartado = true; } continue; }
+      flush(); apartado = false;
+      cur = { speaker: clean(m[1]), pre: m[2] ? [m[2]] : [], buf: [m[3]] };
+      continue;
+    }
+    m = reNameOnly.exec(line);
+    if (m && /[A-ZÁÉÍÓÚÜÑ]{2}/.test(m[1])) {
+      var c2 = claseCue(m[1]);
+      if (c2) { ignored++; if (c2 === 'apartado') { flush(); apartado = true; } continue; }
+      var nom = clean(m[1]);
+      if (!conRaya || conocidos[nom] || /^[—–(\[]/.test(siguiente(i))) {
+        flush(); apartado = false;
+        cur = { speaker: nom, pre: m[2] ? [m[2]] : [], buf: [] };
+        continue;
+      }
+    }
+    var k2 = conocido(line, previa, cur && cur.speaker);
+    if (k2) {
+      flush(); apartado = false;
+      cur = { speaker: k2.name, pre: k2.pre ? [k2.pre] : [], buf: k2.text ? [k2.text] : [] };
+      continue;
+    }
+    if (cur && !apartado) cur.buf.push(line);
+    else ignored++;
+  }
+  flush();
+
+  var chars = [], seen = {};
+  turns.forEach(function (t) {
+    if (t.kind !== 'turn' || !t.hasSay) return;
+    if (!(t.speaker in seen)) { seen[t.speaker] = chars.length; chars.push({ name: t.speaker, count: 0 }); }
+    chars[seen[t.speaker]].count++;
+  });
+  return { turns: turns, characters: chars, ignored: ignored };
+}
+
+// Algunos PDF traen las letras con tilde (y otras) mal codificadas: "MART%N", "VALENT.NA".
+// Se reparan con las palabras bien escritas del propio texto y lo que ya se ha aprendido de ellas.
+// Devuelve el texto corregido, los cambios hechos y lo que no se ha podido resolver.
+function repararTexto(raw) {
+  var LET = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/, OKP = ',;:¿?¡!"\'()[]{}—–-…«»“”‘’';
+  function esLet(c) { return LET.test(c); }
+  function plano(t) { return (t.normalize ? t.normalize('NFD').replace(/[̀-ͯ]/g, '') : t).toLowerCase(); }
+  function esMay(c) { return c !== c.toLowerCase(); }
+  var vocab = {}, tokens = [];
+  (raw.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}/g) || []).forEach(function (w) {
+    var l = w.toLowerCase();
+    (vocab[l.length] = vocab[l.length] || {})[l] = ((vocab[l.length][l]) || 0) + 1;
+  });
+  // ¿Qué posiciones de la palabra son dudosas? Un símbolo raro, o un punto entre letras del mismo tipo.
+  function dudosas(core) {
+    var d = [], i, c;
+    if (/[0-9@\/\\]|:\/\//.test(core)) return null;
+    for (i = 0; i < core.length; i++) {
+      c = core[i];
+      if (esLet(c)) continue;
+      if (c === '.') {
+        if (i === 0 || i === core.length - 1 || !esLet(core[i - 1]) || !esLet(core[i + 1])) return null;
+        if (esMay(core[i - 1]) !== esMay(core[i + 1])) return null;
+      } else if (/[\s]/.test(c) || OKP.indexOf(c) >= 0) return null;
+      d.push(i);
+    }
+    return d.length && d.length <= 2 && core.length - d.length >= 3 && core.length >= 4 ? d : null;
+  }
+  function partir(tok) {
+    var m = /^([,;:¿?¡!"'()\[\]{}—–\-…«»“”‘’.]*)(.*?)([,;:¿?¡!"'()\[\]{}—–\-…«»“”‘’.]*)$/.exec(tok);
+    return { pre: m[1], core: m[2], post: m[3] };
+  }
+  function aplicar(core, d, chars) {
+    var out = core.split(''), k, i, up;
+    for (k = 0; k < d.length; k++) {
+      i = d[k];
+      var vecinas = [core[i - 1], core[i + 1]].filter(function (c) { return c && esLet(c); });
+      up = vecinas.length && vecinas.every(esMay);
+      out[i] = up ? chars[k].toUpperCase() : chars[k].toLowerCase();
+    }
+    return out.join('');
+  }
+  var cuentas = {}, tally = {}, pend = {};
+  function candidatos(core, d) {
+    var L = vocab[core.length] || {}, res = [];
+    Object.keys(L).forEach(function (v) {
+      for (var i = 0; i < core.length; i++) {
+        if (d.indexOf(i) >= 0) continue;
+        if (plano(v[i]) !== plano(core[i])) return;
+      }
+      res.push({ w: v, n: L[v] });
+    });
+    res.sort(function (a, b) { return b.n - a.n; });
+    return res;
+  }
+  // Primera vuelta: solo aprende (con qué letra se corresponde cada símbolo roto) donde el propio texto lo aclara.
+  raw.replace(/\S+/g, function (tok) {
+    var p = partir(tok), d = dudosas(p.core);
+    if (!d) return tok;
+    var c = candidatos(p.core, d), chars;
+    if (c.length && (c.length === 1 || c[0].n > c[1].n)) {
+      chars = d.map(function (i) { return c[0].w[i]; });
+      d.forEach(function (i, k) { var t = (tally[p.core[i]] = tally[p.core[i]] || {}); t[chars[k]] = (t[chars[k]] || 0) + 1; });
+      return tok;
+    }
+    return tok;
+  });
+  // Segunda vuelta: lo que no está en el texto limpio, con lo aprendido de los demás símbolos.
+  var texto = raw.replace(/\S+/g, function (tok) {
+    var p = partir(tok), d = dudosas(p.core);
+    if (!d) return tok;
+    var c = candidatos(p.core, d);
+    if (c.length && (c.length === 1 || c[0].n > c[1].n)) {
+      var chars0 = d.map(function (i) { return c[0].w[i]; });
+      var nuevo0 = aplicar(p.core, d, chars0), key0 = p.core + '→' + nuevo0;
+      cuentas[key0] = (cuentas[key0] || 0) + 1;
+      return p.pre + nuevo0 + p.post;
+    }
+    // No está en el texto limpio: no se corrige solo (podría ser una letra distinta), se propone una forma al usuario.
+    var chars = [], ok = true;
+    d.forEach(function (i) {
+      var t = tally[p.core[i]], best = null, tot = 0;
+      if (t) Object.keys(t).forEach(function (ch) { tot += t[ch]; if (!best || t[ch] > t[best]) best = ch; });
+      if (best && t[best] / tot >= 0.8) chars.push(best); else ok = false;
+    });
+    if (!pend[p.core]) pend[p.core] = { n: 0, sug: ok ? aplicar(p.core, d, chars) : p.core };
+    pend[p.core].n++;
+    return tok;
+  });
+  var cambios = Object.keys(cuentas).map(function (k) { var a = k.split('→'); return { de: a[0], a: a[1], n: cuentas[k] }; })
+    .sort(function (a, b) { return b.n - a.n; });
+  var pendientes = Object.keys(pend).map(function (k) { return { tok: k, n: pend[k].n, sug: pend[k].sug }; }).sort(function (a, b) { return b.n - a.n; });
+  return { text: texto, cambios: cambios, pendientes: pendientes };
+}
+
+// Nombres de personaje que parecen mal leídos porque al PDF se le han perdido letras ("Valentna" por "Valentina").
+// Se comparan con los nombres que aparecen bien escritos dentro de las réplicas. Solo propone: lo confirma el usuario.
+function nombresRotos(raw) {
+  function plano(t) { return (t.normalize ? t.normalize('NFD').replace(/[̀-ͯ]/g, '') : t).toLowerCase(); }
+  function lev(a, b) {
+    var i, j, d = [], c;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 1; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    }
+    return d[a.length][b.length];
+  }
+  // Raro en español: tres consonantes seguidas o pares como "tn", "dn", "tm".
+  function malformada(w) {
+    var q = plano(w);
+    return /[^aeiou\s]{3}/.test(q.replace(/(ch|ll|rr|qu|gu)/g, 'x').replace(/s$/, '')) || /(tn|dn|tm|dm|pn|bn|fn|vn|zn|xn|jn|kn|hn)/.test(q);
+  }
+  var LET = 'A-Za-zÁÉÍÓÚÜÑáéíóúüñ';
+  var lines = raw.split(/\r?\n/), head = {}, i, m;
+  function sigue(i) {
+    for (var k = i + 1; k < lines.length; k++) { var l = lines[k].trim(); if (l) return l; }
+    return '';
+  }
+  for (i = 0; i < lines.length; i++) {
+    var l = lines[i].trim(), nombre = null;
+    m = new RegExp('^([' + LET + '][' + LET + ' ]{2,28}?)\\s*(?:[(\\[][^)\\]]*[)\\]])?\\s*:').exec(l);
+    if (m) nombre = m[1];
+    else {
+      m = new RegExp('^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ ]{2,28})\\s*(?:[(\\[][^)\\]]*[)\\]])?\\s*$').exec(l);
+      if (m && /^[—–(\[]/.test(sigue(i))) nombre = m[1];
+    }
+    if (!nombre) continue;
+    nombre.trim().split(/\s+/).forEach(function (w) { if (w.length >= 4) head[w] = (head[w] || 0) + 1; });
+  }
+  var headPlano = {};
+  Object.keys(head).forEach(function (w) { headPlano[plano(w)] = true; });
+  // Nombres escritos bien dentro de las réplicas: tras una minúscula o una coma, o como vocativo ("—Valentina, ven.").
+  var mid = {}, re1 = new RegExp('(?:[a-záéíóúüñ]|,)\\s+([A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]{3,})\\b', 'g'),
+    re2 = new RegExp('[—–(¿¡]\\s*([A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]{3,})\\s*[,!?]', 'g');
+  [re1, re2].forEach(function (re) {
+    while ((m = re.exec(raw))) mid[m[1]] = (mid[m[1]] || 0) + 1;
+  });
+  var out = [];
+  Object.keys(head).forEach(function (w) {
+    var hp = plano(w), mejor = null, V;
+    if (head[w] < 2) return;
+    for (V in mid) {
+      var vp = plano(V);
+      if (vp === hp || headPlano[vp] || vp[0] !== hp[0] || V.length < 5) continue;
+      var d = lev(hp, vp);
+      if (d === 1 || (d === 2 && malformada(w))) {
+        if (!mejor || d < mejor.d || (d === mejor.d && mid[V] > mid[mejor.V])) mejor = { V: V, d: d };
+      }
+    }
+    if (mejor) out.push({ tok: w, n: head[w], sug: w === w.toUpperCase() ? mejor.V.toUpperCase() : mejor.V });
+  });
+  return out.sort(function (a, b) { return b.n - a.n; });
+}
+
+
+/* ---------- Lector de archivos Word (.docx), sin librerías ---------- */
+function leerDocx(buf) {
+  var u8 = new Uint8Array(buf), dv = new DataView(buf);
+  function rd(a, n) { return new TextDecoder('utf-8').decode(u8.subarray(a, a + n)); }
+  var e = -1;
+  for (var i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  }
+  if (e < 0) return Promise.reject(new Error('zip'));
+  var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), hallado = null;
+  for (var k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    var metodo = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    var ln = dv.getUint16(p + 28, true), le = dv.getUint16(p + 30, true), lc = dv.getUint16(p + 32, true);
+    var off = dv.getUint32(p + 42, true), nombre = rd(p + 46, ln);
+    if (nombre === 'word/document.xml') { hallado = { metodo: metodo, csize: csize, off: off }; break; }
+    p += 46 + ln + le + lc;
+  }
+  if (!hallado) return Promise.reject(new Error('sin document.xml'));
+  var ini = hallado.off + 30 + dv.getUint16(hallado.off + 26, true) + dv.getUint16(hallado.off + 28, true);
+  var datos = u8.subarray(ini, ini + hallado.csize);
+  var xml;
+  if (hallado.metodo === 0) xml = Promise.resolve(new TextDecoder('utf-8').decode(datos));
+  else if (hallado.metodo === 8 && typeof DecompressionStream !== 'undefined') {
+    var flujo = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    xml = new Response(flujo).arrayBuffer().then(function (b) { return new TextDecoder('utf-8').decode(b); });
+  } else return Promise.reject(new Error('sin descompresión'));
+  return xml.then(xmlATexto);
+}
+function xmlATexto(xml) {
+  var ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  var lineas = [], re = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g, m;
+  while ((m = re.exec(xml))) {
+    var t = '', tk = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:(?:br|cr)\b[^>]*\/>/g, x;
+    while ((x = tk.exec(m[1]))) {
+      if (x[1] !== undefined) t += x[1];
+      else if (/^<w:tab/.test(x[0])) t += '\t';
+      else t += ' ';
+    }
+    t = t.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, function (_, c) {
+      if (c[0] === '#') return String.fromCodePoint(c[1] === 'x' || c[1] === 'X' ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10));
+      return ent[c.toLowerCase()];
+    });
+    t = t.replace(/\u00a0/g, ' ').replace(/[ \t]*\t[ \t]*/g, '\t').replace(/[ \t]+$/, '').replace(/^[ \t]+/, '');
+    lineas.push(t);
+  }
+  return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { leerDocx: leerDocx, parseGuion: parseGuion, repararTexto: repararTexto, nombresRotos: nombresRotos };
+
+// Comparador tolerante entre lo que se oye y la réplica que se espera.
+// No exige el texto exacto: alinea las palabras oídas con las esperadas en orden,
+// admite palabras que faltan, sobran o salen mal reconocidas, y decide cuándo avanzar.
+function normalizar(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+}
+
+function distancia(a, b) {
+  var m = a.length, n = b.length, prev = [], cur, i, j;
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) {
+    cur = [i];
+    for (j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+// Dos palabras cuentan como la misma si son iguales o se parecen lo bastante.
+// Las de menos de cinco letras solo valen si son iguales.
+function parecida(h, e) {
+  if (h === e) return true;
+  var L = Math.max(h.length, e.length);
+  if (L < 5) return false;
+  if (Math.min(h.length, e.length) >= 5 && (e.indexOf(h) === 0 || h.indexOf(e) === 0)) return true;
+  return distancia(h, e) <= (L <= 6 ? 1 : 2);
+}
+
+// Las palabras cortas (de, que, la...) pesan poco: coinciden por casualidad en cualquier sitio.
+function peso(w) { return w.length >= 4 ? 1 : 0.35; }
+
+// E: palabras esperadas. H: palabras oídas, en orden.
+// Busca el alineamiento de mayor peso (subsecuencia común), así que da igual dónde falten palabras.
+// Devuelve cuántas coinciden, la posición de la última palabra esperada que se oyó y la proporción cubierta.
+function progreso(E, H) {
+  var n = E.length, m = H.length, i, j, total = 0;
+  for (j = 0; j < n; j++) total += peso(E[j]);
+  if (!n || !m) return { count: 0, last: -1, n: n, ratio: 0, score: 0, total: total };
+  var D = [];
+  for (i = 0; i <= m; i++) { D[i] = []; for (j = 0; j <= n; j++) D[i][j] = 0; }
+  for (i = 1; i <= m; i++) {
+    for (j = 1; j <= n; j++) {
+      var best = Math.max(D[i - 1][j], D[i][j - 1]);
+      if (parecida(H[i - 1], E[j - 1])) best = Math.max(best, D[i - 1][j - 1] + peso(E[j - 1]));
+      D[i][j] = best;
+    }
+  }
+  var count = 0, last = -1, idx = [];
+  i = m; j = n;
+  while (i > 0 && j > 0) {
+    if (D[i][j] === D[i - 1][j]) i--;
+    else if (D[i][j] === D[i][j - 1]) j--;
+    else { count++; if (last < 0) last = j - 1; idx.push(j - 1); i--; j--; }
+  }
+  return { count: count, last: last, idx: idx, n: n, ratio: D[m][n] / total, score: D[m][n], total: total };
+}
+
+// Devuelve los milisegundos de espera antes de avanzar, o null si todavía no toca.
+function decidir(r) {
+  var n = r.n;
+  if (!n || r.count === 0) return null;
+  if (r.last >= n - 1 && r.ratio >= (n <= 3 ? 0.5 : 0.35) && r.count >= Math.min(n, 2)) return 200; // se oyó el final
+  if (n >= 4 && r.last >= n - 2 && r.ratio >= 0.5 && r.count >= 2) return 700;                       // casi el final
+  if (r.ratio >= 0.6) return 1800;                                                                    // dicho casi todo y luego pausa
+  return null;                                                                                        // el silencio solo no avanza
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { normalizar: normalizar, progreso: progreso, decidir: decidir, parecida: parecida };
+}
+
+// ¿Ha dicho alguien la palabra clave "Apuntador"? Tolera cómo la suele devolver el reconocimiento
+// de voz ("apuntado", "apunta dor"...). Si el guion tiene una palabra casi igual, no se usa como llamada.
+function hayLlamada(tokens, esperadas) {
+  var KEY = 'apuntador', i, t, c;
+  function vale(w) { return w.length >= 8 && distancia(w, KEY) <= 1; }
+  var propias = (esperadas || []).some(vale);
+  if (propias) return false;
+  for (i = 0; i < tokens.length; i++) {
+    t = tokens[i];
+    if (vale(t)) return true;
+    c = t + (tokens[i + 1] || '');
+    if (tokens[i + 1] && t.length >= 3 && vale(c)) return true;
+  }
+  return false;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports.hayLlamada = hayLlamada;
+
+// Palabras oídas sin la llamada "Apuntador" (para no contarla como texto del actor).
+function sinLlamada(tokens) {
+  var KEY = 'apuntador', out = [], i, t, c;
+  function vale(w) { return w.length >= 8 && distancia(w, KEY) <= 1; }
+  for (i = 0; i < tokens.length; i++) {
+    t = tokens[i]; c = t + (tokens[i + 1] || '');
+    if (vale(t)) continue;
+    if (tokens[i + 1] && t.length >= 3 && vale(c)) { i++; continue; }
+    out.push(t);
+  }
+  return out;
+}
+
+// ¿Por dónde va el actor? Devuelve la posición (en E) de la última palabra importante que se oyó,
+// o -1 si no se reconoce nada. Las palabras cortas sueltas no cuentan: coinciden por casualidad.
+function retomar(E, H) {
+  var r = progreso(E, H), k, best = -1;
+  if (!r.count) return -1;
+  for (k = 0; k < r.idx.length; k++) {
+    if (peso(E[r.idx[k]]) >= 1) { best = r.idx[k]; break; }   // idx va de la última a la primera
+  }
+  return best;
+}
+if (typeof module !== 'undefined' && module.exports) { module.exports.sinLlamada = sinLlamada; module.exports.retomar = retomar; }
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var SAMPLE = "JACOBO\n(Sonriendo)\n—Esa fama he cosechado? Si no recuerdo mal, yo era bastante puntual en los\nensayos. Bueno, con la excepción de Rosa, que ella parecía que viviera aquí. En\ncualquier caso, me sorprende que hayas venido también hoy aquí.\n(Ella se detiene cerca. Lo observa, con mezcla de emoción y contención.)\nALEJANDRA\n—Yo vine porque… no podía no venir.\nJACOBO\n—Yo vine porque no podía evitarlo. Pero qué te ha traído?\nALEJANDRA\n—No te lo creerías… pero bueno, últimamente he tenido muchos sueños vívidos\ncon este lugar… y anoche, en sueños, recibí un mensaje con una fuerza que no\nhe podido ignorar y… aquí estoy. Atraída por no sé qué fuerza.\nY fíjate, tú también aquí!? Esto no puede ser casualidad.\nJACOBO\n—Puedo creerte, porque lo más fuerte es que yo he venido por el mismo motivo.\nLos sueños me atormentan con vivencias de este lugar y sí, también he tenido la\nmisma necesidad de venir. Pero fíjate en este cartel. Mañana lo derriban! Tendrá\nalgo que ver?\nALEJANDRA\n—Quizá solo sea una casualidad, aunque… hace tantos años…\n(Se miran en la penumbra. Hay un silencio denso, casi musical)\nJACOBO\n—¿Sabías que esta madera... aún guarda nuestras pisadas?\nALEJANDRA\n—Y nuestras caídas. También las que no se vieron.\n(Silencio breve)\nALEJANDRA\n—Que tal si le damos a alguna luz?\nJACOBO\n—Claro! Déjame ver. Creo que por aquí… Sí, aquí está. (Se enciende alguna luz\nmás. Quizá una lámpara de pie) (En ese momento entra ROSA, con una bolsa al\nhombro y un termo. Al verlos se detiene.)\nROSA (Sarcástica)\n—Vaya… pero qué hacéis aquí vosotros!?\nALEJANDRA\n—No me digas que tú también has soñado!\n";
+
+  var $ = function (s) { return document.querySelector(s); };
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function save(k, v) { try { localStorage.setItem('apuntador.' + k, JSON.stringify(v)); } catch (e) {} }
+  function load(k, d) {
+    try { var v = localStorage.getItem('apuntador.' + k); return v == null ? d : JSON.parse(v); }
+    catch (e) { return d; }
+  }
+  function cap(n) { return n.charAt(0) + n.slice(1).toLowerCase(); }
+
+  var S = {
+    step: 1, turns: [], chars: [], absent: {}, gender: {}, idx: 0, mode: 'idle', rate: 1, token: 0,
+    speechOk: ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window),
+    broken: false, msg: '', voices: [], els: [], lastScrolled: -1,
+    dict: null, dictChecked: false, listen: 'off', listenMsg: '',
+    heard: { final: [], partial: [] }, heardFinal: '', heardPartial: '', expected: [],
+    gateUntil: 0, afterPhone: false, lt: null,
+    listenStart: 0, renewDue: false, renewMs: 50 * 60 * 1000, renewPending: false, lastReason: '',
+    voiceSel: {}, prompting: false, files: [], songMap: {}, songTok: 0, songMsg: '', audio: null, audioUrl: null, calls: 0, callIdx: -1, skip: false, skipUntil: 0, promptStart: -1, seedEnd: 0, seedLen: 0, floor: 0
+  };
+
+  /* ---------- Voces ---------- */
+  var F = /(m[oó]nica|paulina|marisol|helena|laura|luc[ií]a|sabina|elvira|dalia|ximena|esperanza|ang[eé]lica|carlota|marina|mar[ií]a|soledad|female|mujer)/i;
+  var M = /(jorge|juan|diego|carlos|pablo|ra[uú]l|[aá]lvaro|jaime|tom[aá]s|alberto|enrique|andr[eé]s|\bmale\b|hombre)/i;
+
+  // Puntúa lo natural que suele sonar una voz: las de red / Google / "natural" ganan; las de síntesis básica (eSpeak) pierden.
+  function calidad(v) {
+    var n = v.name + ' ' + (v.voiceURI || ''), q = 0;
+    if (/natural|neural|online|premium|enhanced|studio|wavenet/i.test(n)) q += 6;
+    if (/google/i.test(n)) q += 4;
+    if (v.localService === false) q += 2;
+    if (/es[-_]ES/i.test(v.lang)) q += 1;
+    if (/espeak|e-speak|festival|robot|compact/i.test(n)) q -= 8;
+    return q;
+  }
+  function loadVoices() {
+    if (!S.speechOk) { updateVoiceInfo(); return; }
+    var all = [];
+    try { all = speechSynthesis.getVoices() || []; } catch (e) {}
+    var es = all.filter(function (v) { return /^es/i.test(v.lang); });
+    es.forEach(function (v, i) { v._i = i; });
+    es.sort(function (a, b) { return (calidad(b) - calidad(a)) || (a._i - b._i); });
+    S.voices = es;
+    updateVoiceInfo();
+  }
+  function updateVoiceInfo() {
+    var n = S.voices.length, t;
+    if (!S.speechOk) t = 'Aquí no se puede leer en voz alta. Abre el enlace en Safari o en Chrome, fuera de la app, para que suenen las voces. Mientras tanto puedes ensayar leyendo tú las réplicas del móvil.';
+    else if (n) t = n + (n === 1 ? ' voz' : ' voces') + ' en español en este dispositivo.';
+    else t = 'Aún no veo voces en español. Se usará la voz por defecto del dispositivo.';
+    $('#voiceInfo').textContent = t;
+    if (S.chars && S.chars.length && S.step === 2) buildCast();
+  }
+  function voiceOpts(sel, name) {
+    var auto = document.createElement('option');
+    auto.value = ''; auto.textContent = 'Voz automática';
+    sel.appendChild(auto);
+    S.voices.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v.voiceURI || v.name;
+      o.textContent = v.name + ' (' + v.lang + ')' + (v.localService === false ? ' · red' : '');
+      sel.appendChild(o);
+    });
+    sel.value = S.voiceSel[name] || '';
+    if (sel.value !== (S.voiceSel[name] || '')) sel.value = '';
+  }
+  function guessGender(name) { return /A$/.test(name) ? 'f' : 'm'; }
+  function genderOf(name) { return S.gender[name] || guessGender(name); }
+  function anyAbsent() { return S.chars.some(function (c) { return S.absent[c.name]; }); }
+
+  function voiceFor(name) {
+    var g = genderOf(name);
+    var same = S.chars.filter(function (c) { return S.absent[c.name] && genderOf(c.name) === g; })
+      .map(function (c) { return c.name; });
+    var k = Math.max(0, same.indexOf(name));
+    var elegida = S.voiceSel[name];
+    if (elegida) {
+      for (var q = 0; q < S.voices.length; q++) {
+        if ((S.voices[q].voiceURI || S.voices[q].name) === elegida) return { voice: S.voices[q], pitch: 1 };
+      }
+    }
+    var want = g === 'f' ? F : M, avoid = g === 'f' ? M : F;
+    var pool = S.voices.filter(function (v) { return want.test(v.name) && !(g === 'm' && F.test(v.name)); });
+    var identified = pool.length > 0;
+    if (!identified) pool = S.voices.filter(function (v) { return !avoid.test(v.name); });
+    if (!pool.length) pool = S.voices;
+    var voice = pool.length ? pool[k % pool.length] : null;
+    var rep = pool.length ? Math.floor(k / pool.length) : k;
+    // Sin voz masculina real, el hombre se obtiene bajando el tono una octava respecto a la voz de mujer
+    // (el tono 1 es el natural; mitad de frecuencia = 0,5). Los repartos grandes se separan con pequeños retoques.
+    var pitch;
+    // Con voces de sobra no se toca el tono: cada personaje tiene la suya y suena natural.
+    if (S.voices.length >= 4 && pool.length >= same.length) {
+      if (!identified) {
+        var todos = S.chars.filter(function (c) { return S.absent[c.name]; }).map(function (c) { return c.name; });
+        voice = pool[Math.max(0, todos.indexOf(name)) % pool.length];
+      }
+      return { voice: voice, pitch: 1 };
+    }
+    if (g === 'f') {
+      pitch = 1;
+      if (rep > 0) pitch += (rep % 2 ? 0.12 : -0.08) * Math.ceil(rep / 2);
+      pitch = Math.min(1.3, Math.max(0.9, pitch));
+    } else {
+      pitch = identified ? 1 : 0.5;
+      if (rep > 0) pitch += (identified ? (rep % 2 ? 0.1 : -0.1) : 0.07) * Math.ceil(rep / 2);
+      pitch = identified ? Math.min(1.2, Math.max(0.8, pitch)) : Math.min(0.7, Math.max(0.5, pitch));
+    }
+    return { voice: voice, pitch: pitch };
+  }
+
+  function chunks(t) {
+    var parts = t.match(/[^.!?…]+[.!?…]*\s*/g) || [t];
+    var out = [], c = '';
+    parts.forEach(function (p) {
+      if ((c + p).length > 170 && c) { out.push(c.trim()); c = p; } else c += p;
+    });
+    if (c.trim()) out.push(c.trim());
+    return out;
+  }
+  function makeUtterance(text, cfg) {
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = cfg.voice ? cfg.voice.lang : 'es-ES';
+    if (cfg.voice) u.voice = cfg.voice;
+    u.pitch = cfg.pitch;
+    u.rate = S.rate;
+    return u;
+  }
+  function cancelSpeech() {
+    S.token++; S.prompting = false; stopSong();
+    if (S.speechOk) { try { speechSynthesis.cancel(); } catch (e) {} }
+  }
+
+  /* ---------- Reparto ---------- */
+  function saveCfg() { save('absent', S.absent); save('gender', S.gender); save('voicesel', S.voiceSel); }
+  function refreshSteps() {
+    document.querySelectorAll('.steps button').forEach(function (b) {
+      var n = +b.dataset.step;
+      b.setAttribute('aria-current', n === S.step ? 'step' : 'false');
+      b.disabled = (n === 2 && !S.turns.length) || (n === 3 && !S.turns.length);
+    });
+  }
+  function refreshStart() {
+    var any = anyAbsent();
+    $('#go2').disabled = false;
+    $('#hint2').hidden = any;
+    refreshSteps();
+  }
+  function paintSeg(seg, name) {
+    var g = genderOf(name);
+    seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.g === g ? 'true' : 'false'); });
+  }
+  function buildCast() {
+    var ul = $('#cast');
+    ul.textContent = '';
+    S.chars.forEach(function (c, i) {
+      var li = el('li', S.absent[c.name] ? 'on' : '');
+      var lab = el('label', 'toggle');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.id = 'abs-' + i; cb.checked = !!S.absent[c.name];
+      lab.appendChild(cb);
+      lab.appendChild(el('span', 'nm', c.name));
+      lab.appendChild(el('span', 'cnt', c.count + (c.count === 1 ? ' réplica' : ' réplicas')));
+      var vo = el('div', 'voice');
+      vo.hidden = !cb.checked;
+      var seg = el('div', 'seg');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Tipo de voz de ' + c.name);
+      [['f', 'Mujer'], ['m', 'Hombre']].forEach(function (g) {
+        var b = el('button', null, g[1]);
+        b.type = 'button'; b.dataset.g = g[0];
+        b.addEventListener('click', function () { S.gender[c.name] = g[0]; paintSeg(seg, c.name); saveCfg(); });
+        seg.appendChild(b);
+      });
+      paintSeg(seg, c.name);
+      var test = el('button', 'link', 'Probar voz');
+      test.type = 'button';
+      test.addEventListener('click', function () { speakTest(c.name); });
+      var sel = document.createElement('select');
+      sel.className = 'vsel'; sel.setAttribute('aria-label', 'Voz de ' + c.name);
+      voiceOpts(sel, c.name);
+      sel.addEventListener('change', function () {
+        if (sel.value) S.voiceSel[c.name] = sel.value; else delete S.voiceSel[c.name];
+        saveCfg(); speakTest(c.name);
+      });
+      vo.appendChild(seg); vo.appendChild(test);
+      if (S.voices.length > 1) vo.appendChild(sel);
+      cb.addEventListener('change', function () {
+        S.absent[c.name] = cb.checked;
+        if (cb.checked && !S.gender[c.name]) S.gender[c.name] = guessGender(c.name);
+        li.classList.toggle('on', cb.checked);
+        vo.hidden = !cb.checked;
+        paintSeg(seg, c.name);
+        saveCfg(); refreshStart();
+      });
+      li.appendChild(lab); li.appendChild(vo);
+      ul.appendChild(li);
+    });
+    refreshStart();
+  }
+  function speakTest(name) {
+    var box = $('#voiceMsg');
+    box.textContent = ''; box.className = 'msg';
+    if (!S.speechOk) { box.textContent = 'Aquí no se puede leer en voz alta. Abre el enlace en Safari o en Chrome, fuera de la app.'; box.className = 'msg err'; return; }
+    cancelSpeech();
+    var tok = S.token, started = false;
+    var u = makeUtterance('Hola, soy ' + cap(name) + '. Así sueno en el ensayo.', voiceFor(name));
+    u.onstart = function () { started = true; };
+    try { speechSynthesis.speak(u); } catch (e) {}
+    setTimeout(function () {
+      if (tok === S.token && !started) {
+        box.textContent = 'No se oye nada. Prueba a abrir el enlace en Safari o en Chrome, con el volumen subido.';
+        box.className = 'msg err';
+      }
+    }, 4500);
+  }
+
+  /* ---------- Ensayo ---------- */
+  function isAbsent(name) { return !!S.absent[name]; }
+  function isSay(t) { return t && t.kind === 'turn' && t.hasSay; }
+  function firstIdx() {
+    for (var i = 0; i < S.turns.length; i++) if (isSay(S.turns[i])) return i;
+    return 0;
+  }
+  function prevSayIdx(i) {
+    for (var j = i - 1; j >= 0; j--) if (isSay(S.turns[j])) return j;
+    return -1;
+  }
+  function runStart(j) {
+    for (;;) {
+      var q = prevSayIdx(j);
+      if (q >= 0 && isAbsent(S.turns[q].speaker)) j = q; else break;
+    }
+    return j;
+  }
+  function sayText(t) {
+    return t.parts.filter(function (p) { return p.t === 'say'; }).map(function (p) { return p.text; }).join(' ');
+  }
+
+  /* ---------- Canciones ---------- */
+  var AUDIO_RE = /\.(mp3|wav|m4a|ogg|oga|flac|aac|opus|wma)$/i;
+  var IDB = { db: undefined, mem: {} };
+  function idbOpen() {
+    if (IDB.db !== undefined) return Promise.resolve(IDB.db);
+    return new Promise(function (res) {
+      try {
+        var rq = indexedDB.open('apuntador-musical', 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore('songs', { keyPath: 'name' }); };
+        rq.onsuccess = function () { IDB.db = rq.result; res(IDB.db); };
+        rq.onerror = function () { IDB.db = null; res(null); };
+      } catch (e) { IDB.db = null; res(null); }
+    });
+  }
+  function idbDo(mode, fn) {
+    return idbOpen().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (res) {
+        try {
+          var tx = db.transaction('songs', mode), out = fn(tx.objectStore('songs'));
+          tx.oncomplete = function () { res(out && 'result' in out ? (out.result === undefined ? true : out.result) : true); };
+          tx.onerror = tx.onabort = function () { res(null); };
+        } catch (e) { res(null); }
+      });
+    });
+  }
+  function filesAll() {
+    return idbDo('readonly', function (st) { return st.getAll(); }).then(function (recs) {
+      var list = Array.isArray(recs) ? recs.map(function (r) { return { name: r.name, size: r.size }; }) : [];
+      Object.keys(IDB.mem).forEach(function (n) {
+        if (!list.some(function (f) { return f.name === n; })) list.push({ name: n, size: IDB.mem[n].size });
+      });
+      list.sort(function (a, b) { return a.name.localeCompare(b.name, 'es', { numeric: true }); });
+      return list;
+    });
+  }
+  function filePut(f) {
+    return idbDo('readwrite', function (st) { return st.put({ name: f.name, size: f.size, blob: f }); })
+      .then(function (ok) { if (!ok) IDB.mem[f.name] = f; });
+  }
+  function fileGet(name) {
+    if (IDB.mem[name]) return Promise.resolve(IDB.mem[name]);
+    return idbDo('readonly', function (st) { return st.get(name); }).then(function (r) { return r && r.blob ? r.blob : null; });
+  }
+  function filesClear() { IDB.mem = {}; return idbDo('readwrite', function (st) { return st.clear(); }); }
+
+  function isSong(t) { return !!t && t.kind === 'song'; }
+  function songLabel(t) { return t.title || (t.num != null ? 'Pista ' + t.num : 'Canción'); }
+  function songKey(t, i) { return t.title ? 'T:' + normalizar(t.title).join(' ') : (t.num != null ? 'N:' + t.num : 'I:' + i); }
+  function songList() {
+    var seen = {}, out = [];
+    S.turns.forEach(function (t, i) {
+      if (!isSong(t)) return;
+      var k = songKey(t, i);
+      if (seen[k]) { seen[k].veces++; return; }
+      seen[k] = { key: k, title: t.title, num: t.num, idx: i, veces: 1 };
+      out.push(seen[k]);
+    });
+    return out;
+  }
+  function tokensArchivo(name) {
+    var tk = normalizar(name.replace(/\.[A-Za-z0-9]{2,5}$/, ''));
+    while (tk.length && (/^\d+$/.test(tk[0]) || /^(pista|track|cancion|audio)$/.test(tk[0]))) tk.shift();
+    return tk;
+  }
+  function numArchivo(name) {
+    var m = /^\s*(?:pista|track|cancion|audio)?[\s._-]*0*(\d+)/i.exec(quitaTildes(name));
+    return m ? parseInt(m[1], 10) : null;
+  }
+  function quitaTildes(s) { return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s; }
+  function puntua(tt, ft) {
+    if (!tt.length || !ft.length) return 0;
+    var a = tt.join(' '), b = ft.join(' ');
+    if (a === b) return 3;
+    var corto = a.length < b.length ? a : b, largo = a.length < b.length ? b : a;
+    if (corto.length >= 4 && largo.indexOf(corto) >= 0) return 2 + corto.length / largo.length;
+    var inter = tt.filter(function (w) { return ft.indexOf(w) >= 0; }).length, uni = tt.length + ft.length - inter;
+    var j = inter / uni;
+    return j >= 0.6 ? 1 + j : 0;
+  }
+  function autoMatch(sg, files) {
+    var cands = files, porNum = false;
+    if (sg.num != null) {
+      var bn = files.filter(function (f) { return numArchivo(f.name) === sg.num; });
+      if (bn.length) { cands = bn; porNum = true; }
+      if (bn.length === 1 && !sg.title) return bn[0].name;
+    }
+    if (!sg.title) return null;
+    var tt = normalizar(sg.title), best = null, bestS = 0, tie = false;
+    cands.forEach(function (f) {
+      var s = puntua(tt, tokensArchivo(f.name));
+      if (s > bestS + 1e-9) { best = f; bestS = s; tie = false; }
+      else if (s > 0 && Math.abs(s - bestS) < 1e-9) tie = true;
+    });
+    if (best && !tie) return best.name;
+    if (porNum && cands.length === 1) return cands[0].name;
+    return null;
+  }
+  // Archivo que suena para una canción: el que eligió el usuario o, si no, el que casa por nombre o número.
+  function songFile(sg) {
+    var m = S.songMap[sg.key];
+    if (m === '') return null;
+    if (m && S.files.some(function (f) { return f.name === m; })) return m;
+    return autoMatch(sg, S.files);
+  }
+  function songFileOfTurn(t, i) {
+    var k = songKey(t, i), sg = songList().filter(function (x) { return x.key === k; })[0];
+    return sg ? songFile(sg) : null;
+  }
+
+  var testAudio = null, testUrl = null, testName = null;
+  function stopTest() {
+    if (testAudio) { try { testAudio.pause(); } catch (e) {} }
+    testName = null; updateTestButtons();
+  }
+  function updateTestButtons() {
+    document.querySelectorAll('#songsList button.tool').forEach(function (b) {
+      b.textContent = (b.dataset.file && b.dataset.file === testName) ? '■ Parar' : '▶ Probar';
+    });
+  }
+  function testSong(name) {
+    if (testName === name) { stopTest(); return; }
+    stopTest();
+    fileGet(name).then(function (blob) {
+      if (!blob) { setMsg('#songsMsg', 'No encuentro ese archivo. Vuelve a elegirlo.', true); return; }
+      if (!testAudio) { testAudio = new Audio(); testAudio.onended = function () { testName = null; updateTestButtons(); }; }
+      if (testUrl) URL.revokeObjectURL(testUrl);
+      testUrl = URL.createObjectURL(blob);
+      testAudio.src = testUrl;
+      testName = name; updateTestButtons();
+      var pr = testAudio.play();
+      if (pr && pr.catch) pr.catch(function () { testName = null; updateTestButtons(); setMsg('#songsMsg', 'El navegador no puede reproducir ese archivo.', true); });
+    });
+  }
+
+  function buildSongs() {
+    var list = songList(), box = $('#songsBox'), ul = $('#songsList');
+    box.hidden = !list.length;
+    ul.textContent = '';
+    var ok = 0;
+    list.forEach(function (sg) {
+      var name = songFile(sg), li = el('li', 'srow' + (name ? '' : ' falta'));
+      if (name) ok++;
+      var head = el('div', 'stitle', (name ? '♪ ' : '⚠ ') + (sg.title || 'Pista ' + sg.num));
+      if (sg.title && sg.num != null) head.appendChild(el('small', null, 'Pista ' + sg.num));
+      li.appendChild(head);
+      var play = el('button', 'tool', '▶ Probar');
+      play.type = 'button'; play.disabled = !name; play.dataset.file = name || '';
+      play.addEventListener('click', function () { testSong(name); });
+      li.appendChild(play);
+      var sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Archivo para ' + (sg.title || 'Pista ' + sg.num));
+      var o0 = document.createElement('option'); o0.value = ''; o0.textContent = S.files.length ? '(sin archivo)' : '(primero elige los archivos)';
+      sel.appendChild(o0);
+      S.files.forEach(function (f) { var o = document.createElement('option'); o.value = f.name; o.textContent = f.name; sel.appendChild(o); });
+      sel.value = name || '';
+      sel.addEventListener('change', function () { S.songMap[sg.key] = sel.value; save('songmap', S.songMap); stopTest(); buildSongs(); });
+      li.appendChild(sel);
+      ul.appendChild(li);
+    });
+    $('#songsSum').textContent = list.length ? 'El guion tiene ' + list.length + (list.length === 1 ? ' canción' : ' canciones') + (S.files.length ? ': ' + ok + ' con archivo.' : '.') : '';
+    $('#songsClear').hidden = !S.files.length;
+  }
+  function addFiles(list) {
+    var fs = Array.prototype.slice.call(list || []).filter(function (f) { return AUDIO_RE.test(f.name) || /^audio\//.test(f.type); });
+    if (!fs.length) { setMsg('#songsMsg', 'No he encontrado archivos de audio ahí.', true); return; }
+    setMsg('#songsMsg', 'Guardando ' + fs.length + (fs.length === 1 ? ' archivo…' : ' archivos…'), false);
+    var chain = Promise.resolve();
+    fs.forEach(function (f) { chain = chain.then(function () { return filePut(f); }); });
+    chain.then(filesAll).then(function (l) {
+      S.files = l; buildSongs();
+      var enMem = Object.keys(IDB.mem).length;
+      setMsg('#songsMsg', fs.length + (fs.length === 1 ? ' archivo guardado' : ' archivos guardados') + (enMem ? ', pero este navegador no los conserva: tendrás que volver a elegirlos la próxima vez.' : ' en este dispositivo.'), !!enMem);
+    }).catch(function () { setMsg('#songsMsg', 'No he podido guardar los archivos.', true); });
+  }
+
+  /* ---------- Reproducción durante el ensayo ---------- */
+  function stopSong() {
+    S.songTok++;
+    if (S.audio) { try { S.audio.pause(); } catch (e) {} S.audio.onended = null; S.audio.onerror = null; }
+  }
+  function playSong() {
+    var t = S.turns[S.idx], tok = ++S.songTok, name = songFileOfTurn(t, S.idx);
+    clearHeard(); S.songMsg = '';
+    if (!name) { S.mode = 'songnofile'; render(); return; }
+    S.mode = 'song'; render();
+    fileGet(name).then(function (blob) {
+      if (tok !== S.songTok) return;
+      if (!blob) { S.mode = 'songnofile'; S.songMsg = 'No encuentro el archivo ' + name + '. Vuelve a elegirlo en la pantalla anterior.'; render(); return; }
+      if (!S.audio) S.audio = new Audio();
+      var au = S.audio;
+      try { au.pause(); } catch (e) {}
+      if (S.audioUrl) URL.revokeObjectURL(S.audioUrl);
+      S.audioUrl = URL.createObjectURL(blob);
+      au.src = S.audioUrl;
+      au.onended = function () {
+        if (tok !== S.songTok) return;
+        S.songTok++;
+        S.gateUntil = Date.now() + 1200;
+        S.idx++; S.afterPhone = true; process();
+      };
+      au.onerror = function () {
+        if (tok !== S.songTok) return;
+        S.mode = 'songnofile'; S.songMsg = 'No puedo reproducir ' + name + '. Toca Siguiente para seguir sin la canción.'; render();
+      };
+      var pr = au.play();
+      if (pr && pr.catch) pr.catch(function () { if (tok === S.songTok) { S.mode = 'songblocked'; render(); } });
+    });
+  }
+  function resumeSong() {
+    if (!S.audio) { S.idx++; process(); return; }
+    S.mode = 'song'; render();
+    var tok = S.songTok, pr = S.audio.play();
+    if (pr && pr.catch) pr.catch(function () { if (tok === S.songTok) { S.mode = 'songblocked'; render(); } });
+  }
+
+  function process() {
+    var T = S.turns;
+    S.songMsg = '';
+    while (S.idx < T.length && !isSay(T[S.idx]) && !isSong(T[S.idx])) S.idx++;
+    if (S.idx >= T.length) { S.mode = 'ended'; render(); return; }
+    if (isSong(T[S.idx])) { playSong(); return; }
+    if (isAbsent(T[S.idx].speaker) && S.speechOk && !S.broken) speakRun();
+    else { S.mode = 'waiting'; resetListen(S.afterPhone); S.afterPhone = false; render(); }
+  }
+
+  function speakRun() {
+    cancelSpeech();
+    var tok = S.token, T = S.turns, items = [], j = S.idx;
+    for (; j < T.length; j++) {
+      if (isSong(T[j])) break;
+      if (!isSay(T[j])) continue;
+      if (!isAbsent(T[j].speaker)) break;
+      items.push(j);
+    }
+    var endIdx = j, last = items[items.length - 1], started = false;
+    S.idx = items[0]; S.mode = 'speaking'; clearHeard(); render();
+
+    function fail(text) {
+      if (tok !== S.token) return;
+      cancelSpeech();
+      S.broken = true; S.msg = text; S.mode = 'waiting'; render();
+    }
+    items.forEach(function (ti) {
+      var t = T[ti], cs = chunks(sayText(t)), cfg = voiceFor(t.speaker);
+      cs.forEach(function (c, ci) {
+        var u = makeUtterance(c, cfg);
+        u.onstart = function () {
+          if (tok !== S.token) return;
+          started = true;
+          if (ci === 0 && S.idx !== ti) { S.idx = ti; S.mode = 'speaking'; render(); }
+        };
+        u.onend = function () {
+          if (tok !== S.token) return;
+          if (ti === last && ci === cs.length - 1) { S.idx = endIdx; S.afterPhone = true; process(); }
+        };
+        u.onerror = function (ev) {
+          if (tok !== S.token) return;
+          if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+          fail('El navegador no deja reproducir voz. Lee tú las réplicas del móvil.');
+        };
+        try { speechSynthesis.speak(u); } catch (e) { fail('El navegador no deja reproducir voz. Lee tú las réplicas del móvil.'); }
+      });
+    });
+    setTimeout(function () {
+      if (tok === S.token && !started) fail('No se oye la voz en este navegador. Prueba a abrir el enlace en Safari o en Chrome. Mientras, lee tú las réplicas del móvil.');
+    }, 5000);
+  }
+
+  /* ---------- Apuntador: sopla el texto a quien se atranca ---------- */
+  function canPrompt() {
+    return S.step === 3 && S.mode === 'waiting' && S.expected.length > 0 && S.speechOk && !S.broken;
+  }
+  function promptVoice() {
+    var v = null;
+    for (var i = 0; i < S.voices.length; i++) if (F.test(S.voices[i].name)) { v = S.voices[i]; break; }
+    return { voice: v || S.voices[0] || null, pitch: 1.1 };
+  }
+  // Palabras de la réplica tal como están escritas, con la posición de cada una en la lista de palabras normalizadas.
+  function rawMap(text) {
+    var raw = text.split(/\s+/).filter(Boolean), tokStart = [], n = 0;
+    raw.forEach(function (w) { tokStart.push(n); n += normalizar(w).length; });
+    return { raw: raw, tokStart: tokStart };
+  }
+  // Tramo que se sopla: unas diez palabras (hasta cerrar la frase) y, en la repetición, hasta unas cuarenta.
+  function tramo(words, largo) {
+    var lim = largo ? 40 : 10, hard = largo ? 48 : 14, out = [], i, fin = /[.?!…;]["”»)]*$/;
+    for (i = 0; i < words.length; i++) {
+      out.push(words[i]);
+      if (fin.test(words[i]) && out.length >= 3 && (!largo || out.length >= 24)) break;
+      if (out.length >= lim) {
+        var j = i + 1, extra = [];
+        while (j < words.length && out.length + extra.length < hard) {
+          extra.push(words[j]);
+          if (fin.test(words[j])) { out = out.concat(extra); break; }
+          j++;
+        }
+        break;
+      }
+    }
+    return out;
+  }
+  // Sopla desde donde se quedó el actor (según lo que se le ha oído), no desde el principio de la réplica.
+  // Primera llamada: unas palabras para arrancar. Segunda, sin avances: un tramo largo. Tercera: lo siguiente.
+  function apuntar() {
+    if (!canPrompt()) return;
+    var E = S.expected, n = E.length;
+    var real = sinLlamada(S.heard.final.slice(S.seedLen).concat(S.heard.partial));
+    var base = S.floor;
+    var m = real.length ? retomar(E.slice(base), real) : -1;
+    var start;
+    if (m >= 0) { start = base + m + 1; S.calls = 1; S.floor = start; }
+    else if (S.promptStart < 0) { start = 0; S.calls = 1; }
+    else if (S.calls < 2) { start = S.promptStart; S.calls++; }
+    else { start = S.seedEnd; S.calls = 1; }
+    if (start >= n) start = Math.max(0, n - 5);
+    var map = rawMap(sayText(S.turns[S.idx])), r0 = 0;
+    while (r0 < map.raw.length - 1 && map.tokStart[r0] < start) r0++;
+    var text = tramo(map.raw.slice(r0), S.calls > 1).join(' ');
+    var endTok = Math.min(n, start + normalizar(text).length);
+    S.promptStart = start; S.seedEnd = endTok;
+    cancelSpeech();
+    clearHeard();
+    S.prompting = true; S.afterPhone = false;
+    var tok = S.token, cs = chunks(text), cfg = promptVoice(), started = false;
+    function stop() {
+      if (tok !== S.token) return;
+      S.prompting = false;
+      S.gateUntil = Date.now() + 1200;
+      S.skipUntil = Math.min(S.skipUntil, Date.now() + 2500);
+      clearHeard();
+      // Lo anterior y lo soplado cuentan como dicho: así la réplica puede darse por terminada al decir el final.
+      S.heard.final = E.slice(0, endTok); S.seedLen = endTok;
+      render();
+    }
+    cs.forEach(function (c, ci) {
+      var u = makeUtterance(c, cfg);
+      u.onstart = function () { if (tok === S.token) started = true; };
+      u.onend = function () { if (ci === cs.length - 1) stop(); };
+      u.onerror = function (ev) {
+        if (tok !== S.token || (ev && (ev.error === 'canceled' || ev.error === 'interrupted'))) return;
+        stop();
+      };
+      try { speechSynthesis.speak(u); } catch (e) { stop(); }
+    });
+    setTimeout(function () { if (tok === S.token && !started) stop(); }, 5000);
+    render();
+  }
+
+  function next() {
+    if (S.mode === 'ended') { S.idx = firstIdx(); process(); return; }
+    if (S.mode === 'idle' || S.mode === 'paused') { process(); return; }
+    if (S.mode === 'songpaused' || S.mode === 'songblocked') { resumeSong(); return; }
+    cancelSpeech(); S.idx++; process();
+  }
+  function prev() {
+    cancelSpeech();
+    var cur = S.mode === 'ended' ? S.turns.length : S.idx;
+    var p = prevSayIdx(cur);
+    S.idx = p >= 0 ? p : firstIdx();
+    process();
+  }
+  function repeatStart() {
+    if (!S.speechOk || S.broken) return -1;
+    if (S.mode === 'speaking') return runStart(S.idx);
+    var cur = S.mode === 'ended' ? S.turns.length : S.idx;
+    var p = prevSayIdx(cur);
+    if (p >= 0 && isAbsent(S.turns[p].speaker)) return runStart(p);
+    return -1;
+  }
+  function repeat() {
+    var s = repeatStart();
+    if (s < 0) return;
+    cancelSpeech(); S.idx = s; process();
+  }
+  function pause() {
+    if (S.mode === 'song' && S.audio) { try { S.audio.pause(); } catch (e) {} S.mode = 'songpaused'; render(); return; }
+    cancelSpeech(); S.mode = 'paused'; render();
+  }
+  function jump(i) { cancelSpeech(); S.idx = i; process(); }
+
+  function buildScript() {
+    var box = $('#script');
+    box.textContent = '';
+    S.els = [];
+    S.turns.forEach(function (t, i) {
+      var e;
+      if (t.kind === 'marker') {
+        e = el('h3', 'marker', t.text);
+      } else if (t.kind === 'song') {
+        e = el('article', 'songrow', '♪ ' + songLabel(t) + (songFileOfTurn(t, i) ? '' : ' (sin archivo)'));
+        e.tabIndex = 0;
+        e.setAttribute('role', 'button');
+        e.setAttribute('aria-label', 'Empezar en la canción ' + songLabel(t));
+        e.addEventListener('click', function () { jump(i); });
+        e.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); jump(i); }
+        });
+      } else if (!t.hasSay) {
+        e = el('p', 'stage', t.parts.map(function (p) { return '(' + p.text + ')'; }).join(' '));
+      } else {
+        e = el('article', 'turn' + (isAbsent(t.speaker) ? ' phone' : ''));
+        e.tabIndex = 0;
+        e.setAttribute('role', 'button');
+        e.setAttribute('aria-label', 'Empezar desde la réplica de ' + t.speaker);
+        var who = el('div', 'who');
+        who.appendChild(el('span', null, t.speaker));
+        if (isAbsent(t.speaker)) who.appendChild(el('span', 'chip', 'Móvil'));
+        var p = el('p', 'say');
+        t.parts.forEach(function (pt) {
+          p.appendChild(el('span', pt.t === 'dir' ? 'dir' : 'txt', pt.t === 'dir' ? '(' + pt.text + ')' : pt.text));
+          p.appendChild(document.createTextNode(' '));
+        });
+        e.appendChild(who); e.appendChild(p);
+        e.addEventListener('click', function () { jump(i); });
+        e.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); jump(i); }
+        });
+      }
+      S.els[i] = e;
+      box.appendChild(e);
+    });
+    var names = S.chars.filter(function (c) { return isAbsent(c.name); }).map(function (c) { return c.name; });
+    $('#whoReads').textContent = names.length ? 'Lee el móvil: ' + names.join(', ') + '.' : 'No falta nadie: el móvil sigue el texto y apunta cuando se lo piden.';
+  }
+
+  function render() {
+    S.els.forEach(function (e, i) {
+      if (!e || !(e.classList.contains('turn') || e.classList.contains('songrow'))) return;
+      e.classList.toggle('current', S.mode !== 'ended' && i === S.idx);
+      e.classList.toggle('past', S.mode === 'ended' || i < S.idx);
+    });
+    var t = S.turns[S.idx], name = t && t.speaker, txt;
+    if (S.mode === 'idle') txt = 'Todo listo. Toca Empezar cuando queráis.';
+    else if (S.mode === 'speaking') txt = 'Lee ' + name + '…';
+    else if (S.mode === 'paused') txt = 'En pausa.';
+    else if (S.mode === 'ended') txt = 'Fin del texto.';
+    else if (S.mode === 'song') txt = '♪ Suena «' + songLabel(t) + '». Después sigue el ensayo.';
+    else if (S.mode === 'songpaused') txt = '♪ Canción en pausa.';
+    else if (S.mode === 'songblocked') txt = '♪ «' + songLabel(t) + '» está lista. Toca Seguir para que suene.';
+    else if (S.mode === 'songnofile') txt = '♪ «' + songLabel(t) + '»: no tengo el archivo. Toca Siguiente para seguir sin ella.';
+    else if (isAbsent(name)) txt = 'Lee tú la réplica de ' + name + ' y toca Siguiente.';
+    else if (S.prompting) txt = 'Apuntando a ' + name + '…';
+    else txt = 'Habla ' + name + '. Toca Siguiente cuando acabe.';
+    $('#status').textContent = txt;
+    $('#bPrompt').hidden = !canPrompt();
+    updateWarn();
+    $('#bPause').hidden = S.mode !== 'speaking' && S.mode !== 'song';
+    $('#bNext').textContent = S.mode === 'idle' ? 'Empezar' : (S.mode === 'paused' || S.mode === 'songpaused' || S.mode === 'songblocked') ? 'Seguir'
+      : S.mode === 'ended' ? 'Volver a empezar' : S.mode === 'song' ? 'Saltar canción' : 'Siguiente';
+    $('#bPrev').disabled = S.mode === 'idle' || (S.mode !== 'ended' && S.idx <= firstIdx());
+    $('#bRep').disabled = repeatStart() < 0;
+    var ce = S.els[S.idx];
+    if (ce && S.mode !== 'ended' && S.mode !== 'idle' && S.lastScrolled !== S.idx) {
+      S.lastScrolled = S.idx;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { ce.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); } catch (e) {}
+    }
+  }
+
+  /* ---------- Escucha ---------- */
+  function updateWarn() {
+    var w = $('#warn'), m = S.songMsg || S.msg || S.listenMsg || '';
+    w.hidden = !m;
+    w.textContent = m;
+  }
+  function setProg(ratio) { $('#progFill').style.width = Math.round(Math.min(1, ratio) * 100) + '%'; }
+  function updateHeard() {
+    var raw = (S.heardFinal + ' ' + S.heardPartial).replace(/\s+/g, ' ').trim();
+    $('#heard').textContent = S.listen === 'on' && raw ? 'Oigo: ' + (raw.length > 60 ? '…' + raw.slice(-60) : raw) : '';
+  }
+  function updateListenUI() {
+    var b = $('#bListen'), label, off = false;
+    if (S.dict) label = S.listen === 'on' ? (S.renewDue ? 'Renovar escucha' : 'Escucha activada') : S.listen === 'starting' ? 'Conectando…' : 'Activar escucha';
+    else if (S.dictChecked) { label = 'Escucha no disponible'; off = true; }
+    else { label = 'Comprobando escucha…'; off = true; }
+    b.textContent = label;
+    b.disabled = off;
+    b.setAttribute('aria-pressed', S.listen === 'on' ? 'true' : 'false');
+    b.classList.toggle('due', S.listen === 'on' && S.renewDue);
+    $('#prog').hidden = S.listen !== 'on';
+    $('#listenHint').hidden = !(S.dictChecked && !S.dict);
+    updateHeard();
+    updateWarn();
+  }
+  function resetListen(afterPhone) {
+    clearTimeout(S.lt);
+    S.heard = { final: [], partial: [] }; S.heardFinal = ''; S.heardPartial = '';
+    S.promptStart = -1; S.seedEnd = 0; S.seedLen = 0; S.calls = 0; S.floor = 0;
+    var t = S.turns[S.idx];
+    S.expected = (isSay(t) && !isAbsent(t.speaker)) ? normalizar(sayText(t)) : [];
+    S.gateUntil = Date.now() + (afterPhone ? 1200 : 800);
+    setProg(0); updateHeard();
+  }
+  function clearHeard() {
+    clearTimeout(S.lt);
+    S.heard = { final: [], partial: [] }; S.heardFinal = ''; S.heardPartial = '';
+    setProg(0); updateHeard();
+  }
+  function listenActive() { return S.listen === 'on' && S.mode === 'waiting' && S.expected.length > 0; }
+  function heardOk() { return S.mode !== 'speaking' && !S.prompting && Date.now() >= S.gateUntil; }
+  // Palabra clave dicha por un actor: el móvil le sopla su frase y descarta lo oído de esa frase.
+  function llamada() {
+    if (!canPrompt() || !hayLlamada(S.heard.final.concat(S.heard.partial), S.expected)) return false;
+    return true;
+  }
+  function evalListen() {
+    if (!listenActive()) return;
+    var r = progreso(S.expected, S.heard.final.concat(S.heard.partial));
+    setProg(r.ratio); updateHeard();
+    clearTimeout(S.lt);
+    var d = decidir(r);
+    if (d == null) return;
+    var at = S.idx;
+    S.lt = setTimeout(function () {
+      if (S.listen === 'on' && S.mode === 'waiting' && S.idx === at) next();
+    }, d);
+  }
+  function onPartial(e) {
+    if (!listenActive()) return;
+    if (S.skip) { if (Date.now() > S.skipUntil) S.skip = false; else return; }
+    if (!heardOk()) return;
+    S.heardPartial = (e && e.text) || '';
+    S.heard.partial = normalizar(S.heardPartial);
+    if (llamada()) { S.skip = true; S.skipUntil = Date.now() + 12000; apuntar(); return; }
+    evalListen();
+  }
+  function onFinal(e) {
+    if (!listenActive()) return;
+    if (S.skip) { S.skip = false; return; }   // cierre de la frase en la que se dijo la llamada
+    if (!heardOk()) return;
+    var tx = (e && e.text) || '';
+    S.heardFinal = (S.heardFinal + ' ' + tx).trim();
+    S.heard.final = S.heard.final.concat(normalizar(tx));
+    S.heardPartial = ''; S.heard.partial = [];
+    if (llamada()) { apuntar(); return; }
+    evalListen();
+  }
+  var END_MSG = {
+    viewer_stopped: 'Escucha parada. Actívala de nuevo cuando quieras.',
+    hidden: 'La escucha se paró al salir de la página. Vuelve a activarla.',
+    time_limit: 'La escucha llegó a su límite de una hora. Vuelve a activarla.',
+    not_granted: 'No hay permiso de micrófono para esta página. Revisa sus permisos.',
+    unavailable: 'La escucha no está disponible con esta cuenta o idioma. Sigue con el botón Siguiente.',
+    rate_limited: 'Hay demasiadas escuchas a la vez. Inténtalo de nuevo en un momento.',
+    upstream_error: 'Falló el micrófono o el servicio de voz. Vuelve a activarla.'
+  };
+  function onDictState(e) {
+    if (e.state === 'listening') { S.listen = 'on'; S.listenMsg = ''; S.listenStart = Date.now(); S.renewDue = false; S.renewPending = false; resetListen(false); }
+    else if (e.state === 'starting') S.listen = 'starting';
+    else if (e.state === 'idle') {
+      // El "parado" de la sesión anterior puede llegar justo después de arrancar la nueva: se ignora.
+      if (S.renewPending) { S.renewPending = false; updateListenUI(); return; }
+      S.lastReason = e.reason || '';
+      S.listen = 'off'; clearTimeout(S.lt); S.heardFinal = ''; S.heardPartial = '';
+      if (e.reason && e.reason !== 'stopped' && e.reason !== 'dismissed') S.listenMsg = (END_MSG[e.reason] || END_MSG.upstream_error) + ' (motivo: ' + e.reason + ')';
+    }
+    updateListenUI();
+  }
+  function toggleListen() {
+    var d = S.dict;
+    if (!d) return;
+    if (S.listen === 'on' && S.renewDue) { renew(d); return; }
+    if (S.listen === 'on' || S.listen === 'starting') { d.stop().catch(function () {}); return; }
+    S.listen = 'starting'; S.listenMsg = ''; updateListenUI();
+    d.start({ language: 'es' }).catch(function (err) {
+      S.listen = 'off';
+      var c = err && err.code;
+      if (c && c !== 'stopped' && c !== 'dismissed') S.listenMsg = END_MSG[c] || END_MSG.upstream_error;
+      updateListenUI();
+    });
+  }
+  // Una sesión de dictado dura como máximo 60 minutos: a los 50 se avisa y un toque la renueva.
+  function checkRenew() {
+    if (S.listen !== 'on' || S.renewDue || Date.now() - S.listenStart < S.renewMs) return;
+    S.renewDue = true;
+    S.listenMsg = 'La escucha se cortará en unos minutos. Toca Renovar escucha cuando haya una pausa.';
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    updateListenUI();
+  }
+  function renew(d) {
+    S.renewDue = false; S.listenMsg = ''; S.listenStart = Date.now(); S.renewPending = true;
+    d.stop().catch(function () {});
+    d.start({ language: 'es' }).catch(function (err) {
+      S.listen = 'off';
+      var c = err && err.code;
+      if (c && c !== 'stopped' && c !== 'dismissed') S.listenMsg = END_MSG[c] || END_MSG.upstream_error;
+      updateListenUI();
+    });
+    updateListenUI();
+  }
+
+  /* ---------- Dictado propio con el reconocimiento de voz de Chrome (versión web) ---------- */
+  function dictadoWeb() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    var rec = null, quiere = false, anunciado = false, reinicios = [], hs = [], pf = [], ff = [];
+    function emit(lista, e) { lista.forEach(function (f) { try { f(e); } catch (x) {} }); }
+    function fin(razon) {
+      quiere = false; anunciado = false;
+      emit(hs, { state: 'idle', reason: razon });
+    }
+    function crear() {
+      rec = new SR();
+      rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onstart = function () { if (!anunciado) { anunciado = true; emit(hs, { state: 'listening' }); } };
+      rec.onresult = function (ev) {
+        var parcial = '';
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          var r = ev.results[i], t = r[0] ? r[0].transcript : '';
+          if (r.isFinal) { emit(ff, { text: t }); parcial = ''; }
+          else parcial += t;
+        }
+        if (parcial) emit(pf, { text: parcial });
+      };
+      rec.onerror = function (ev) {
+        var c = ev && ev.error;
+        if (c === 'not-allowed' || c === 'service-not-allowed') fin('not_granted');
+        else if (c === 'audio-capture' || c === 'network' || c === 'language-not-supported') fin('upstream_error');
+        // "no-speech" y "aborted": Chrome corta por silencio; onend lo reinicia.
+      };
+      rec.onend = function () {
+        if (!quiere) return;
+        var ahora = Date.now();
+        reinicios = reinicios.filter(function (t) { return ahora - t < 10000; });
+        reinicios.push(ahora);
+        if (reinicios.length > 6) { fin('upstream_error'); return; }
+        setTimeout(function () {
+          if (!quiere) return;
+          try { crear(); rec.start(); } catch (e) { fin('upstream_error'); }
+        }, 150);
+      };
+    }
+    return {
+      onPartial: function (f) { pf.push(f); }, onFinal: function (f) { ff.push(f); }, onState: function (f) { hs.push(f); },
+      start: function () {
+        return new Promise(function (res, rej) {
+          quiere = true; anunciado = false; reinicios = [];
+          emit(hs, { state: 'starting' });
+          try { crear(); rec.start(); res(); } catch (e) { quiere = false; emit(hs, { state: 'idle', reason: 'unavailable' }); rej({ code: 'unavailable' }); }
+        });
+      },
+      stop: function () {
+        quiere = false;
+        try { if (rec) rec.stop(); } catch (e) {}
+        emit(hs, { state: 'idle', reason: 'viewer_stopped' });
+        anunciado = false;
+        return Promise.resolve();
+      }
+    };
+  }
+  function initListen() {
+    updateListenUI();
+    try { if (location.hash === '#prueba-renovar') S.renewMs = 2 * 60 * 1000; } catch (e) {}
+    setInterval(checkRenew, 5000);
+    setTimeout(function () { if (!S.dict) { S.dictChecked = true; updateListenUI(); } }, 8000);
+    var web = dictadoWeb();
+    if (web && !(window.claude && window.claude.use)) {
+      S.dict = web; web.onPartial(onPartial); web.onFinal(onFinal); web.onState(onDictState);
+      S.renewMs = 24 * 60 * 60 * 1000; S.dictChecked = true; updateListenUI();
+      return;
+    }
+    try {
+      if (window.claude && window.claude.use) {
+        window.claude.use('dictation').then(function (d) {
+          S.dictChecked = true;
+          if (d) { S.dict = d; d.onPartial(onPartial); d.onFinal(onFinal); d.onState(onDictState); }
+          updateListenUI();
+        }).catch(function () { S.dictChecked = true; updateListenUI(); });
+      } else { S.dictChecked = true; updateListenUI(); }
+    } catch (e) { S.dictChecked = true; updateListenUI(); }
+  }
+
+  /* ---------- Pantalla encendida ---------- */
+  var wl = null;
+  function wake() {
+    try {
+      if (wl && !wl.released) return;
+      if (navigator.wakeLock && document.visibilityState === 'visible') {
+        navigator.wakeLock.request('screen').then(function (l) { wl = l; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function unwake() { try { if (wl) { wl.release(); wl = null; } } catch (e) {} }
+  document.addEventListener('visibilitychange', function () {
+    if (S.step === 3 && document.visibilityState === 'visible') wake();
+  });
+
+  /* ---------- Pasos ---------- */
+  function show(step) {
+    S.step = step;
+    [1, 2, 3].forEach(function (n) { $('#s' + n).hidden = n !== step; });
+    $('#bar').hidden = step !== 3;
+    document.body.classList.toggle('rehearsal', step === 3);
+    stopTest();
+    if (step === 3) wake(); else { cancelSpeech(); unwake(); if (S.dict && S.listen !== 'off') S.dict.stop().catch(function () {}); }
+    refreshSteps();
+    window.scrollTo(0, 0);
+  }
+  function startRehearsal() {
+    if (!S.turns.length) { show(2); return; }
+    cancelSpeech();
+    S.broken = false; S.msg = ''; S.mode = 'idle'; S.lastScrolled = -1; S.idx = firstIdx();
+    S.callIdx = -1; S.calls = 0; S.skip = false; S.prompting = false; S.promptStart = -1; S.seedEnd = 0; S.seedLen = 0; S.floor = 0;
+    buildScript();
+    show(3);
+    render();
+  }
+  function setMsg(sel, text, isErr) {
+    var m = $(sel);
+    m.textContent = text;
+    m.className = 'msg' + (isErr ? ' err' : '');
+  }
+  function updateSampleNote() { $('#sampleNote').hidden = $('#txt').value.trim() !== SAMPLE.trim(); }
+
+  // Cuando el PDF trae letras rotas que no se pueden deducir, se pide al usuario la forma correcta.
+  function showFixes(rep) {
+    var box = $('#fixes');
+    box.textContent = '';
+    var p = document.createElement('p');
+    p.textContent = 'Estas palabras parecen mal leídas del PDF (le faltan letras o tienen símbolos raros). Revisa cómo debe ir cada una y corrígela si hace falta:';
+    box.appendChild(p);
+    var inputs = [];
+    rep.pendientes.slice(0, 12).forEach(function (q) {
+      var row = document.createElement('div'); row.className = 'fx';
+      var sp = document.createElement('span'); sp.textContent = q.tok + ' (' + q.n + ')';
+      var inp = document.createElement('input'); inp.type = 'text'; inp.value = q.sug || q.tok; inp.setAttribute('aria-label', 'Corrección de ' + q.tok);
+      inp.spellcheck = false; inp.autocapitalize = 'off';
+      row.appendChild(sp); row.appendChild(inp); box.appendChild(row);
+      inputs.push({ tok: q.tok, inp: inp });
+    });
+    var row2 = document.createElement('div'); row2.className = 'row';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn pri'; ok.textContent = 'Aplicar y continuar';
+    var skip = document.createElement('button'); skip.type = 'button'; skip.className = 'btn'; skip.textContent = 'Seguir sin corregir';
+    ok.addEventListener('click', function () {
+      var tx = $('#txt').value;
+      inputs.forEach(function (x) { var v = x.inp.value.trim(); if (v && v !== x.tok) tx = tx.split(x.tok).join(v); });
+      $('#txt').value = tx; save('text', tx);
+      detect(true);
+    });
+    skip.addEventListener('click', function () { detect(true); });
+    row2.appendChild(ok); row2.appendChild(skip); box.appendChild(row2);
+    box.hidden = false;
+    setMsg('#msg1', '', false);
+  }
+
+  function detect(sinPreguntar) {
+    var text = $('#txt').value;
+    var rep = repararTexto(text);
+    if (rep.cambios.length) { text = rep.text; $('#txt').value = text; save('text', text); S.notaFix = (S.notaFix || []).concat(rep.cambios); }
+    if (!sinPreguntar) {
+      var dudas = rep.pendientes.concat(nombresRotos(text));
+      if (dudas.length) { showFixes({ pendientes: dudas }); return; }
+    }
+    $('#fixes').hidden = true;
+    var r = parseGuion(text);
+    if (!r.characters.length) {
+      setMsg('#msg1', 'No encuentro personajes. Cada nombre debe ir solo en su línea y en mayúsculas, o seguido de dos puntos.', true);
+      return;
+    }
+    setMsg('#msg1', '', false);
+    S.turns = r.turns; S.chars = r.characters;
+    var sa = load('absent', null), sg = load('gender', {});
+    S.absent = {}; S.gender = {}; S.voiceSel = {};
+    var sv = load('voicesel', {});
+    r.characters.forEach(function (c) {
+      if (sv && sv[c.name]) S.voiceSel[c.name] = sv[c.name];
+      if (sa && sa[c.name]) S.absent[c.name] = true;
+      if (sg && sg[c.name]) S.gender[c.name] = sg[c.name];
+      if (S.absent[c.name] && !S.gender[c.name]) S.gender[c.name] = guessGender(c.name);
+    });
+    if (sa === null && text.trim() === SAMPLE.trim()) {
+      S.absent.ALEJANDRA = true; S.gender.ALEJANDRA = 'f';
+    }
+    var reps = r.characters.reduce(function (a, c) { return a + c.count; }, 0);
+    $('#sum2').textContent = 'He encontrado ' + r.characters.length + (r.characters.length === 1 ? ' personaje' : ' personajes') +
+      ' y ' + reps + (reps === 1 ? ' réplica.' : ' réplicas.') +
+      (S.notaFix && S.notaFix.length ? ' He corregido letras mal leídas del PDF: ' + S.notaFix.slice(0, 6).map(function (c) { return c.de + ' → ' + c.a; }).join(', ') + '.' : '');
+    S.notaFix = [];
+    buildCast();
+    buildSongs();
+    show(2);
+  }
+
+  /* ---------- PDF ---------- */
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  function loadPdfJs() {
+    return new Promise(function (resolve, reject) {
+      if (window.pdfjsLib) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = function () {
+        try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; } catch (e) {}
+        resolve();
+      };
+      s.onerror = function () { reject(new Error('carga')); };
+      document.head.appendChild(s);
+    });
+  }
+  function readPdf(file) {
+    return loadPdfJs().then(function () { return file.arrayBuffer(); }).then(function (buf) {
+      return window.pdfjsLib.getDocument({ data: buf }).promise;
+    }).then(function (pdf) {
+      var out = [], chain = Promise.resolve();
+      for (var p = 1; p <= pdf.numPages; p++) {
+        (function (n) {
+          chain = chain.then(function () { return pdf.getPage(n); }).then(function (page) { return page.getTextContent(); })
+            .then(function (tc) {
+              var rows = [];
+              tc.items.forEach(function (it) {
+                if (!('str' in it)) return;
+                var y = it.transform[5], x = it.transform[4], row = null;
+                for (var k = 0; k < rows.length; k++) if (Math.abs(rows[k].y - y) < 2.5) { row = rows[k]; break; }
+                if (!row) { row = { y: y, items: [] }; rows.push(row); }
+                row.items.push({ x: x, s: it.str });
+              });
+              rows.sort(function (a, b) { return b.y - a.y; });
+              rows.forEach(function (r) {
+                r.items.sort(function (a, b) { return a.x - b.x; });
+                out.push(r.items.map(function (i) { return i.s; }).join('').replace(/\s+/g, ' ').trim());
+              });
+              out.push('');
+            });
+        })(p);
+      }
+      return chain.then(function () { return { text: out.join('\n'), pages: pdf.numPages }; });
+    });
+  }
+  function onFile(file) {
+    if (!file) return;
+    setMsg('#msg1', 'Leyendo el archivo…', false);
+    var isTxt = /\.txt$/i.test(file.name) || file.type === 'text/plain';
+    var isDocx = /\.docx$/i.test(file.name) || /wordprocessingml/.test(file.type);
+    if (/\.doc$/i.test(file.name)) {
+      setMsg('#msg1', 'Ese es un Word antiguo (.doc). Ábrelo en Word y guárdalo como .docx, o pega el texto en el cuadro.', true);
+      $('#pdf').value = '';
+      return;
+    }
+    var job = isTxt ? file.text().then(function (t) { return { text: t, pages: 0 }; })
+      : isDocx ? file.arrayBuffer().then(leerDocx).then(function (t) { return { text: t, pages: 0, word: true }; })
+      : readPdf(file);
+    job.then(function (r) {
+      if (r.text.replace(/\s/g, '').length < 20) {
+        setMsg('#msg1', 'No he encontrado texto. Si el PDF es un escaneo, copia el texto a mano en el cuadro.', true);
+        return;
+      }
+      $('#txt').value = r.text;
+      save('text', r.text);
+      updateSampleNote();
+      setMsg('#msg1', r.word ? 'Word leído. Revisa el texto y pulsa Detectar personajes.' : r.pages ? 'PDF leído (' + r.pages + (r.pages === 1 ? ' página' : ' páginas') + '). Revisa el texto y pulsa Detectar personajes.'
+        : 'Archivo leído. Revisa el texto y pulsa Detectar personajes.', false);
+    }).catch(function () {
+      setMsg('#msg1', 'No he podido leer el archivo. Abre el archivo, copia el texto y pégalo en el cuadro.', true);
+    });
+    $('#pdf').value = '';
+  }
+
+  /* ---------- Arranque ---------- */
+  function init() {
+    var text = load('text', SAMPLE);
+    if (typeof text !== 'string' || !text.trim()) text = SAMPLE;
+    $('#txt').value = text;
+    updateSampleNote();
+    S.rate = Number(load('rate', 1)) || 1;
+    $('#rate').value = String(S.rate);
+    $('#rateVal').textContent = S.rate.toFixed(2).replace(/0$/, '').replace('.', ',') + '×';
+
+    loadVoices();
+    if (S.speechOk) {
+      try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) { speechSynthesis.onvoiceschanged = loadVoices; }
+      setTimeout(loadVoices, 600);
+    }
+
+    var timer = null;
+    $('#txt').addEventListener('input', function () {
+      updateSampleNote();
+      clearTimeout(timer);
+      timer = setTimeout(function () { save('text', $('#txt').value); }, 400);
+    });
+    $('#pdf').addEventListener('change', function (e) { onFile(e.target.files && e.target.files[0]); });
+    $('#go1').addEventListener('click', function () { detect(); });
+    $('#back2').addEventListener('click', function () { show(1); });
+    $('#go2').addEventListener('click', startRehearsal);
+    $('#changeAbs').addEventListener('click', function () { show(2); });
+    $('#rate').addEventListener('input', function (e) {
+      S.rate = Number(e.target.value) || 1;
+      $('#rateVal').textContent = S.rate.toFixed(2).replace(/0$/, '').replace('.', ',') + '×';
+      save('rate', S.rate);
+    });
+    $('#bNext').addEventListener('click', next);
+    $('#bPrev').addEventListener('click', prev);
+    $('#bRep').addEventListener('click', repeat);
+    $('#bPause').addEventListener('click', pause);
+    $('#bPrompt').addEventListener('click', apuntar);
+    S.songMap = load('songmap', {}) || {};
+    ['#songFiles', '#songDir'].forEach(function (sel) {
+      $(sel).addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
+    });
+    $('#songsClear').addEventListener('click', function () {
+      stopTest();
+      filesClear().then(filesAll).then(function (l) { S.files = l; buildSongs(); setMsg('#songsMsg', 'Quitadas las canciones guardadas en este dispositivo.', false); });
+    });
+    filesAll().then(function (l) { S.files = l; if (S.turns.length) buildSongs(); });
+    document.querySelectorAll('.steps button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = +b.dataset.step;
+        if (n === 1) show(1); else if (n === 2) show(2); else startRehearsal();
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (S.step !== 3) return;
+      var tg = e.target, tag = (tg && tg.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(tag) || (tg && tg.getAttribute && tg.getAttribute('role') === 'button')) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+    });
+    $('#bListen').addEventListener('click', toggleListen);
+    initListen();
+    show(1);
+  }
+
+  window.__apuntador = { S: S, next: next, prev: prev, repeat: repeat, pause: pause, startRehearsal: startRehearsal, detect: detect, checkRenew: checkRenew };
+  init();
+})();
+</script>
