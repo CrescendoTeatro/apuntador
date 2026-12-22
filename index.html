@@ -111,7 +111,7 @@ textarea {
 .toggle { display: flex; align-items: center; gap: 12px; padding: 14px; min-height: 56px; cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
 .nm { font: 700 16px var(--f-display); letter-spacing: 0.06em; min-width: 0; overflow-wrap: anywhere; }
-.cnt { margin-left: auto; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.cnt { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
 .vsel { min-height: 40px; max-width: 100%; flex: 1 1 220px; min-width: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 14px var(--f-body); }
 .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 14px 12px 48px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
@@ -520,8 +520,13 @@ function parseGuion(raw) {
   var chars = [], seen = {};
   turns.forEach(function (t) {
     if (t.kind !== 'turn' || !t.hasSay) return;
-    if (!(t.speaker in seen)) { seen[t.speaker] = chars.length; chars.push({ name: t.speaker, count: 0 }); }
+    if (!(t.speaker in seen)) { seen[t.speaker] = chars.length; chars.push({ name: t.speaker, count: 0, words: 0 }); }
     chars[seen[t.speaker]].count++;
+    t.parts.forEach(function (q) {
+      if (q.t !== 'say') return;
+      var w = q.text.split(/\s+/).filter(function (x) { return /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]/.test(x); });
+      chars[seen[t.speaker]].words += w.length;
+    });
   });
   return { turns: turns, characters: chars, ignored: ignored };
 }
@@ -1022,7 +1027,7 @@ if (typeof module !== 'undefined' && module.exports) { module.exports.sinLlamada
       cb.type = 'checkbox'; cb.id = 'abs-' + i; cb.checked = !!S.absent[c.name];
       lab.appendChild(cb);
       lab.appendChild(el('span', 'nm', c.name));
-      lab.appendChild(el('span', 'cnt', c.count + (c.count === 1 ? ' réplica' : ' réplicas')));
+      lab.appendChild(el('span', 'cnt', c.count + (c.count === 1 ? ' réplica' : ' réplicas') + ' · ' + c.words.toLocaleString('es-ES') + (c.words === 1 ? ' palabra' : ' palabras')));
       var vo = el('div', 'voice');
       vo.hidden = !cb.checked;
       var seg = el('div', 'seg');
@@ -1875,7 +1880,7 @@ if (typeof module !== 'undefined' && module.exports) { module.exports.sinLlamada
     }
     var reps = r.characters.reduce(function (a, c) { return a + c.count; }, 0);
     $('#sum2').textContent = 'He encontrado ' + r.characters.length + (r.characters.length === 1 ? ' personaje' : ' personajes') +
-      ' y ' + reps + (reps === 1 ? ' réplica.' : ' réplicas.') +
+      ' y ' + reps + (reps === 1 ? ' réplica' : ' réplicas') + ' (' + r.characters.reduce(function (a, c) { return a + c.words; }, 0).toLocaleString('es-ES') + ' palabras en total).' +
       (S.notaFix && S.notaFix.length ? ' He corregido letras mal leídas del PDF: ' + S.notaFix.slice(0, 6).map(function (c) { return c.de + ' → ' + c.a; }).join(', ') + '.' : '');
     S.notaFix = [];
     buildCast();
